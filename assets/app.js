@@ -380,15 +380,17 @@
   /* ======================================================================
      TRANSISI ANTAR TAMPILAN (View Transitions bila didukung)
      ====================================================================== */
-  let morphFrom = null, booted = false;
+  let morphFrom = null, booted = false, dariAlat = false;
   // pindah tampilan: tampilan baru muncul pelan dari sedikit di bawah. Dulu memakai View Transitions, tetapi
   // snapshot-nya membuat Safari di iPhone menampilkan layar kosong lalu halaman yang masuk dari kanan;
   // animasi yang kita pegang sendiri berjalan sama di semua peramban.
   function enterView() {
     const el = $('.view-' + win.dataset.view) || (win.dataset.view === 'sapa' ? $('#dock') : null);
     if (!el || !el.animate || reduced || !booted) return;
-    // di dek, tumpukan dan pemutar adalah satu alat: keduanya masuk bersama
-    (onDeck() ? [$('#vPutar'), $('#vPilih')] : [el]).forEach(x => {
+    // di dek badan alatnya diam; yang masuk hanya isi lembar dan panelnya
+    const isi = !onDeck() ? [el] : dariAlat ? [$('#crate'), $('#vPilih'), ...$$('.turn-setup > *')] : [$('#vPutar'), $('#vPilih')];
+    if (isDek() && !onDeck() && !dariAlat && view !== 'baca') isi.push($('#vPutar'));
+    isi.forEach(x => {
       x.getAnimations().forEach(a => a.id === 'enter' && a.cancel());
       x.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)', id: 'enter' });
     });
@@ -396,6 +398,7 @@
   function vt(update) {
     morphFrom = null;
     const was = win.dataset.view, wasDeck = onDeck();
+    dariAlat = isDek() && was !== 'baca';
     update();
     if (wasDeck && onDeck()) return;
     // tulisan lain di pembaca yang sama juga diberi animasi masuk; tampilan yang sama selain itu tidak
@@ -416,6 +419,7 @@
     view = v;
     win.dataset.view = v;
     syncPill();
+    if (isDek() && (v === 'putar' || v === 'pilih')) Papan.pulang();
     if (v === 'sapa' && typeof renderGreet === 'function') { renderGreet(true); if (feedMode !== 'search') renderFeed(false); }
     if (v === 'tentang' && typeof renderProfile === 'function') renderProfile();
     if (v === 'katalog' && typeof renderCatalog === 'function') renderCatalog();
@@ -612,6 +616,7 @@
       const st = $('#tkStack');
       [...new Set(WORKS.map(w => w.cat))].slice(0, 3).map(c => WORKS.find(w => w.cat === c)).forEach(w => st.append(mini(w, 22)));
     }
+    Papan.muka(LANG === 'en' ? `Good ${{ pagi: 'morning', siang: 'afternoon', sore: 'afternoon' }[dayPart] || 'evening'}` : `Selamat ${dayPart}`, null, t('Sapa', 'Hello'), () => quoteOf(DOCS[feedIdx % DOCS.length], feedIdx)[0]);
     [...g.children].forEach((el, i) => el.style.setProperty('--k', i));
     g.classList.remove('reveal'); void g.offsetWidth;
     if (animate && !reduced) g.classList.add('reveal');
@@ -2665,15 +2670,13 @@
   /* ======================================================================
      PAPAN TITIK: judul di lembar gelap adalah papan titik balik (flip-dot).
      Huruf Doto tersusun dari modul 0,1em, jadi tiap titiknya bisa dibaca dari hurufnya sendiri.
-     Papan menyebut piringan yang dipilih, lalu kembali ke nama situs; kalau lama didiamkan,
-     ia menggumamkan kalimat pertama piringan yang ada di atas. Tanpa Doto, judul biasa tetap tampil.
+     Papan menyebut piringan yang dipilih, lalu kembali ke nama halamannya; kalau lama didiamkan,
+     ia menggumamkan satu kalimat dari halaman itu. Tanpa Doto, judul biasa tetap tampil.
+     Di dek satu papan ini melayani semua halaman. Di ponsel papan kedua berpindah ke judul halaman
+     yang dibuka, dan huruf halaman lama membalik menjadi huruf halaman baru.
      ====================================================================== */
   const Papan = (() => {
-    const host = $('#thTitle'), cv = document.createElement('canvas'), cx = cv.getContext('2d');
-    const nama = [hName, hRest.join('/')].filter(Boolean).join(' ');
-    const FLIP = 230, glyph = {};
-    let siap = false, W = 0, H = 0, P = 0, dpr = 1, kini = [], lama = [], mulai = [], sentuh = [], warna = [], raf = 0, tema = {}, urut = 0, tm = [], terakhir = null, tint = '';
-    cv.setAttribute('aria-hidden', 'true');
+    const FLIP = 230, glyph = {}, nama = [hName, hRest.join('/')].filter(Boolean).join(' ');
     const kaca = document.createElement('canvas'); kaca.width = 80; kaca.height = 130;
     const kx = kaca.getContext('2d', { willReadFrequently: true });
     // satu huruf menjadi 5 kolom × 9 baris (satu baris aksen di atas, satu baris ekor di bawah)
@@ -2684,8 +2687,13 @@
       for (let r = 0; r < 9; r++) for (let c = 0; c < 5; c++) if (d[((24 + r * 10) * 80 + 5 + c * 10) * 4 + 3] > 110) g.push([c, r]);
       return (glyph[ch] = g);
     }
+    const doto = (document.fonts?.load ? document.fonts.load('900 100px "Doto"', 'QUIETMARGNS') : Promise.resolve([])).then(f => f.length > 0).catch(() => false);
+    // judul: papan yang duduk di judul halaman (rata kiri, setinggi teksnya)
+    function buat(host, judul_) {
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+    let rehat = nama, cadangan = '', gumam = null, dulu = null, siap = false, W = 0, H = 0, P = 0, dpr = 1, kini = [], lama = [], mulai = [], sentuh = [], warna = [], raf = 0, tema = {}, urut = 0, tm = [], terakhir = null, tint = '';
     const muat = () => Math.floor((W + 1) / 6);
-    const baris = () => (isDek() ? 1 : 2);
+    const baris = () => (judul_ ? 9 : isDek() ? 1 : 2);
     // kalimat menjadi halaman-halaman yang muat di papan
     function halaman(teks) {
       const n = muat(), out = []; let ln = '';
@@ -2697,11 +2705,11 @@
       const hal = []; for (let i = 0; i < out.length; i += baris()) hal.push(out.slice(i, i + baris()));
       return hal;
     }
-    const judul = () => halaman(nama)[0];
+    const judul = () => { const h = halaman(rehat); return (h.length > 1 && cadangan ? halaman(cadangan) : h)[0] || []; };
     function pola(ls) {
       const t = new Uint8Array(W * H), y0 = Math.round((H - (ls.length * 9)) / 2);
       ls.forEach((l, i) => {
-        const x0 = Math.round((W - (l.length * 6 - 1)) / 2);
+        const x0 = judul_ ? 0 : Math.round((W - (l.length * 6 - 1)) / 2);
         [...l].forEach((ch, k) => ch !== ' ' && huruf(ch).forEach(([c, r]) => { const x = x0 + k * 6 + c, y = y0 + i * 9 + r; if (x >= 0 && x < W && y >= 0 && y < H) t[y * W + x] = 1; }));
       });
       return t;
@@ -2710,7 +2718,7 @@
     // titik-titik membalik seperti riak dari satu titik asal
     function tulis(ls, ox = .5, w = '') {
       if (!siap || !W) return;
-      const t = pola(ls); sentuh.fill(0);
+      const t = pola(ls); sentuh.fill(0); dulu = ls;
       if (reduced) { kini = [...t]; lama = [...t]; mulai = kini.map(() => 0); warna = kini.map(() => ''); gambar(); return; }
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) balik(y * W + x, t[y * W + x], Math.hypot((x - ox * W), (y - H / 2) * 1.6) * (isDek() ? 7 : 9) + Math.random() * 50, t[y * W + x] ? w : '');
       jalan();
@@ -2735,7 +2743,7 @@
       return hidup;
     }
     function jalan() { if (raf) return; const f = () => { raf = 0; if (gambar()) raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f); }
-    const terlihat = () => siap && W && !document.hidden && host.offsetParent;
+    const terlihat = () => siap && W && !document.hidden && host && host.offsetParent;
     const batal = () => { tm.forEach(clearTimeout); tm = []; urut++; };
     function nanti(f, ms) { tm.push(setTimeout(f, ms)); }
     function pulang() { batal(); tulis(judul()); diam(); }
@@ -2747,35 +2755,39 @@
       nanti(pulang, jeda);
     }
     function diam() {
-      if (reduced) return;
+      if (reduced || judul_) return;
       nanti(() => {
         if (!terlihat() || document.querySelector('.turn-setup.open')) { diam(); return; }
-        const w = bySlug(terakhir); if (!w || !w.line) { diam(); return; }
-        const kata = plain(w.line).split(/\s+/), potong = kata.length > 16 ? kata.slice(0, 16).join(' ') + '…' : kata.join(' ');
+        const kalimat = gumam ? gumam() : bySlug(terakhir)?.line; if (!kalimat) { diam(); return; }
+        const kata = plain(kalimat).split(/\s+/), potong = kata.length > 16 ? kata.slice(0, 16).join(' ') + '…' : kata.join(' ');
         ucap(potong, '', h => 520 + h.join('').length * 62);
       }, 11000);
     }
     function piringan(w) {
       if (terakhir === w.slug) return;
       const pertama = !terakhir; terakhir = w.slug;
-      if (pertama || !booted || !terlihat()) return;
+      if (pertama || !booted || !terlihat() || (isDek() && !onDeck())) return;
       ucap(w.title, catOf(w.cat).ink, (h, akhir) => (akhir ? 4200 : 1500));
     }
     function ukur() {
-      if (!siap) return;
+      if (!siap || !host || !host.isConnected) return;
       const cs = getComputedStyle(host), lebar = host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       if (lebar < 60) return;
-      tema = { tinta: cs.color, redup: isDark() ? .1 : .085 };
-      const nW = isDek() ? Math.max(81, Math.min(110, Math.floor(lebar / 8))) : 0;
-      P = isDek() ? lebar / nW : parseFloat(cs.fontSize) / 10;
-      const w = nW || Math.floor(lebar / P), h = isDek() ? 9 : 18;
+      tema = { tinta: cs.color, redup: judul_ ? (isDark() ? .07 : .04) : isDark() ? .1 : .085 };
+      const nW = isDek() && !judul_ ? Math.max(81, Math.min(110, Math.floor(lebar / 8))) : 0;
+      P = nW ? lebar / nW : parseFloat(cs.fontSize) / 10;
+      const w = nW || Math.floor(lebar / P);
+      if (judul_) { const l = W; W = w; dulu = dulu || []; const n = judul().length; W = l; cv._h = n * 9; host.style.height = (n * 9 * P).toFixed(1) + 'px'; }
+      const h = judul_ ? cv._h : isDek() ? 9 : 18;
       dpr = Math.min(3, devicePixelRatio || 1);
       cv.width = Math.round(w * P * dpr); cv.height = Math.round(h * P * dpr);
       cv.style.width = w * P + 'px'; cv.style.height = h * P + 'px';
       if (w !== W || h !== H) {
         W = w; H = h; const n = W * H;
         kini = Array(n).fill(0); lama = Array(n).fill(0); mulai = Array(n).fill(-1e6); sentuh = Array(n).fill(0); warna = Array(n).fill('');
-        batal(); tulis(judul()); diam();
+        // papan yang berganti ukuran memulai dari huruf yang terakhir ditulisnya
+        if (judul_ && dulu && dulu.length) kini = Array.from(pola(dulu));
+        batal(); tulis(judul(), judul_ ? 0 : .5); diam();
       } else gambar();
     }
     // jari atau kursor yang lewat membalik titik di bawahnya; titik itu kembali sendiri
@@ -2789,15 +2801,42 @@
       }
       jalan();
     }
-    host.addEventListener('pointermove', e => { const w = bySlug(terakhir); tint = w ? catOf(w.cat).ink : ''; sapu(e); });
-    host.addEventListener('pointerdown', sapu);
+    cv.setAttribute('aria-hidden', 'true');
+    cv.addEventListener('pointermove', e => { const w = bySlug(terakhir); tint = w && !judul_ ? catOf(w.cat).ink : ''; sapu(e); });
+    cv.addEventListener('pointerdown', sapu);
     document.addEventListener('jm:theme', () => requestAnimationFrame(ukur));
     let ut; addEventListener('resize', () => { clearTimeout(ut); ut = setTimeout(ukur, 160); });
-    (document.fonts?.load ? document.fonts.load('900 100px "Doto"', 'QUIETMARGNS') : Promise.resolve([])).then(f => {
-      if (!f.length) return;
-      siap = true; host.append(cv); host.classList.add('titik'); ukur();
-    }).catch(() => { /* tanpa huruf titik, judul biasa tetap tampil */ });
-    return { piringan, ukur };
+    function pasang(el, teks) {
+      if (el) host = el;
+      const sama = teks === rehat; rehat = teks;
+      if (!siap || !host) return;
+      host.append(cv); host.classList.add('titik'); 
+      const w = W, h = H; ukur();
+      if (!sama && w === W && h === H) { batal(); tulis(judul(), 0); }
+    }
+    doto.then(ada => { if (!ada) return; siap = true; if (host) { host.append(cv); host.classList.add('titik'); ukur(); } });
+    // tulisan yang tinggal di papan sampai halaman berganti; riaknya datang dari tombol navigasi
+    function tampil(teks, lain, kalimat) {
+      gumam = kalimat || null; cadangan = lain || '';
+      if (teks === rehat) return;
+      rehat = teks;
+      const [a, b] = teks === nama ? [hName, hRest.join('/')] : [teks, ''];
+      const sp = $$('span', host); if (sp[0]) sp[0].textContent = a; if (sp[1]) sp[1].textContent = b;
+      if (!siap || !W) return;
+      batal(); tulis(judul(), .06); diam();
+    }
+    // menyebut sesuatu sebentar, lalu kembali ke tulisan halamannya
+    function sebut(teks, w) { if (terlihat()) ucap(teks, w || '', (h, akhir) => (akhir ? 3600 : 1400)); }
+    return { piringan, ukur, pasang, tampil, sebut };
+    }
+    const utama = buat($('#thTitle'), false), kedua = buat(null, true);
+    return {
+      piringan: utama.piringan, ukur: utama.ukur,
+      sebut: (teks, w) => { if (isDek()) utama.sebut(teks, w); },
+      // judul sebuah halaman: di dek ditulis di papan alat, di ponsel di judul halamannya sendiri
+      muka(teks, el, lain, kalimat) { if (isDek()) utama.tampil(teks, lain, kalimat); else if (el) kedua.pasang(el, teks); },
+      pulang: () => utama.tampil(nama)
+    };
   })();
 
   /* ---------- roda menit luang ---------- */
@@ -3613,8 +3652,25 @@
     clearTimeout(voiceTimer);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) voiceTimer = setTimeout(() => { if (document.hidden) { voiceTimer = setTimeout(() => worldVoice(), 4000); return; } worldVoice(); }, 5200);
   }
+  // tombol-tombol dan daftar sisi sebuah album: dipakai halaman album di ponsel dan panel rak di dek
+  const alAksi = (a, on) => `<button type="button" class="al-play" data-play="${esc(a.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M8 5.5v13l10.5-6.5z"/></svg>${on ? t('Lanjutkan', 'Resume') : t('Putar', 'Play')}</button>
+              <button type="button" class="al-btn" data-shuffle="${esc(a.id)}" aria-label="Putar acak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.2c2.2 0 3.4 1 4.6 3.2l1.4 2.6c1.2 2.2 2.4 3.2 4.6 3.2H20M4 17h3.2c1.4 0 2.4-.4 3.2-1.3M20 7h-2.2c-1.4 0-2.4.4-3.2 1.3M17.5 4.5 20 7l-2.5 2.5M17.5 13.5 20 16l-2.5 2.5"/></svg></button>
+              <button type="button" class="al-btn" data-qalbum="${esc(a.id)}" aria-label="${t('Tambahkan album ke antrean', 'Add the album to your queue')}" title="${t('Tambahkan ke antrean', 'Add to queue')}">${QICON}</button>
+              ${a.shared ? `<button type="button" class="al-btn" data-unmix="${esc(a.id)}" aria-label="${t('Hapus racikan dari rak', 'Remove the mix from the shelf')}" title="${t('Hapus dari rak', 'Remove from shelf')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>` : ''}
+              <button type="button" class="al-btn" data-share="${esc(a.id)}" aria-label="${t('Bagikan ' + (a.shared ? 'racikan' : 'album'), 'Share the ' + (a.shared ? 'mix' : 'album'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M6 11.5H5a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 5 20.5h14a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1"/></svg></button>`;
+  const alLagu = (a, on) => `${a.tracks.map((x, i) => {
+              const cur = on && PLAY.i === i, why = a.daily && a.why[i];
+              const len = x.A.CH ? secsOf(x.A) : secsOf(x);
+              return `<li style="--k:${i}"><button type="button" data-track="${i}" data-album="${esc(a.id)}" class="${cur ? 'cur' : ''}" aria-label="${t('Putar', 'Play')} ${esc(x.title)}">
+                <span class="al-no">${cur ? '<i class="eq" aria-hidden="true"><i></i><i></i><i></i></i>' : i + 1}</span>${mdisc(x)}
+                <span class="sg-t"><b>${esc(x.title)}</b><span>${badge(x)}${why ? why + ' · ' : ''}${trackSub(x, !!why && x.side !== 'a')}</span></span>
+                <span class="al-len">${fmtMS(len)}</span>${x.A.CH ? workRings(x.A) : sideRing(x, ringLabel(x))}</button></li>`;
+            }).join('')}`;
+  const alCatatan = a => `${a.note ? `<p class="al-note">${esc(a.note)}${a.shared && !a.mine ? ` <span class="al-ago">${t('Diterima', 'Received')} ${ago(a.at)}.</span>` : ''}${a.daily && a.date === wibDate() ? ` <span class="al-ago">${t('Berganti dalam', 'Changes in')} ${inHours(untilMidnight())}.</span>` : a.daily ? ` <span class="al-ago">${t('Ini racikan hari yang sudah lewat.', 'This is a mix from a day gone by.')}</span>` : ''}</p>` : ''}`;
+  const alJenis = a => `${a.daily ? t('Racikan harian · ', 'Daily mix · ') + esc(a.sub) : a.shared ? t('Racikan', 'Mix') : a.kind === 'antologi' ? t('Antologi', 'Anthology') : 'Album'} · ${trackCount(a)} · ${albumMins(a)} ${t('menit', 'min')}`;
   function showAlbum(id) {
     setView('album');
+    if (isDek()) { rakAlbum(id); return; }
     const host = $('#alScroll'), now = playing();
     if (!id) {
       const tm = todayMix(), tOn = tm && now && now.id === tm.id;
@@ -3629,6 +3685,7 @@
         <div class="al-grid">${MIXES.map(mixAlbum).filter(a => a.tracks.length).map((a, i) => `<button type="button" class="al-card mix" data-album="${esc(a.id)}" style="--k:${i}">${sleeve(a, 200, now && now.id === a.id)}
           <b>${esc(a.title)}</b><small>${a.mine ? t('Racikanmu', 'Your mix') : a.from ? t('dari ', 'from ') + esc(a.from) : t('dibagikan padamu', 'shared with you')} · ${countOf(a.tracks.length, 'sisi', 'side', 'sides')}</small></button>`).join('')}</div>` : ''}`;
       document.title = 'Album · ' + SITE.title;
+      Papan.muka(t('Album', 'Albums'), $('.al-head h2', host));
       fillWorld();
     } else {
       const a = albumOf(id), on = now && now.id === a.id;
@@ -3636,27 +3693,17 @@
         <div class="al-detail">
           <div class="al-art">${sleeve(a, 300, on)}</div>
           <div class="al-info">
-            <p class="al-kicker">${a.daily ? t('Racikan harian · ', 'Daily mix · ') + esc(a.sub) : a.shared ? t('Racikan', 'Mix') : a.kind === 'antologi' ? t('Antologi', 'Anthology') : 'Album'} · ${trackCount(a)} · ${albumMins(a)} ${t('menit', 'min')}</p>
+            <p class="al-kicker">${alJenis(a)}</p>
             <h2>${esc(a.title)}</h2>
-            ${a.note ? `<p class="al-note">${esc(a.note)}${a.shared && !a.mine ? ` <span class="al-ago">${t('Diterima', 'Received')} ${ago(a.at)}.</span>` : ''}${a.daily && a.date === wibDate() ? ` <span class="al-ago">${t('Berganti dalam', 'Changes in')} ${inHours(untilMidnight())}.</span>` : a.daily ? ` <span class="al-ago">${t('Ini racikan hari yang sudah lewat.', 'This is a mix from a day gone by.')}</span>` : ''}</p>` : ''}
+            ${alCatatan(a)}
             <div class="al-actions">
-              <button type="button" class="al-play" data-play="${esc(a.id)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M8 5.5v13l10.5-6.5z"/></svg>${on ? t('Lanjutkan', 'Resume') : t('Putar', 'Play')}</button>
-              <button type="button" class="al-btn" data-shuffle="${esc(a.id)}" aria-label="Putar acak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.2c2.2 0 3.4 1 4.6 3.2l1.4 2.6c1.2 2.2 2.4 3.2 4.6 3.2H20M4 17h3.2c1.4 0 2.4-.4 3.2-1.3M20 7h-2.2c-1.4 0-2.4.4-3.2 1.3M17.5 4.5 20 7l-2.5 2.5M17.5 13.5 20 16l-2.5 2.5"/></svg></button>
-              <button type="button" class="al-btn" data-qalbum="${esc(a.id)}" aria-label="${t('Tambahkan album ke antrean', 'Add the album to your queue')}" title="${t('Tambahkan ke antrean', 'Add to queue')}">${QICON}</button>
-              ${a.shared ? `<button type="button" class="al-btn" data-unmix="${esc(a.id)}" aria-label="${t('Hapus racikan dari rak', 'Remove the mix from the shelf')}" title="${t('Hapus dari rak', 'Remove from shelf')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>` : ''}
-              <button type="button" class="al-btn" data-share="${esc(a.id)}" aria-label="${t('Bagikan ' + (a.shared ? 'racikan' : 'album'), 'Share the ' + (a.shared ? 'mix' : 'album'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M6 11.5H5a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 5 20.5h14a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1"/></svg></button>
+              ${alAksi(a, on)}
             </div>
-            <ol class="al-tracks">${a.tracks.map((x, i) => {
-              const cur = on && PLAY.i === i, why = a.daily && a.why[i];
-              const len = x.A.CH ? secsOf(x.A) : secsOf(x);
-              return `<li style="--k:${i}"><button type="button" data-track="${i}" data-album="${esc(a.id)}" class="${cur ? 'cur' : ''}" aria-label="${t('Putar', 'Play')} ${esc(x.title)}">
-                <span class="al-no">${cur ? '<i class="eq" aria-hidden="true"><i></i><i></i><i></i></i>' : i + 1}</span>${mdisc(x)}
-                <span class="sg-t"><b>${esc(x.title)}</b><span>${badge(x)}${why ? why + ' · ' : ''}${trackSub(x, !!why && x.side !== 'a')}</span></span>
-                <span class="al-len">${fmtMS(len)}</span>${x.A.CH ? workRings(x.A) : sideRing(x, ringLabel(x))}</button></li>`;
-            }).join('')}</ol>
+            <ol class="al-tracks">${alLagu(a, on)}</ol>
           </div>
         </div>`;
       document.title = a.title + ' · ' + SITE.title;
+      Papan.muka(a.title, $('.al-info h2', host));
     }
     $$('canvas[data-cover]', host).forEach(c => requestAnimationFrame(() => paintCover(c, albumOf(c.dataset.cover), Math.min(+c.dataset.size, c.parentElement.clientWidth || +c.dataset.size))));
     host.scrollTop = 0;
@@ -3697,6 +3744,8 @@
       toast('Racikan dihapus dari rak.', { label: 'Urungkan', run: () => { MIXES = [gone, ...MIXES]; saveMixes(); location.hash = 'album-' + gone.id; } });
       return;
     }
+    const rk = e.target.closest('[data-rak]');
+    if (rk) { if (rk.dataset.rak !== RAK.id) rakPilih(rk.dataset.rak); else if (rk.dataset.rak !== 'salasimpul') playAlbum(RAK.id, playing()?.id === RAK.id ? PLAY.i : 0); else $('#rkAksi a').click(); return; }
     const al = e.target.closest('[data-album]');
     if (al) location.hash = al.dataset.album ? 'album-' + al.dataset.album : 'album';
   });
@@ -3737,7 +3786,7 @@
     const done = DOCS.filter(d => ST.done.includes(d.key)).length, mine = minsPlayed();
     const you = mine || done ? t(`Kamu sudah memutar <b>${mine} menit</b> tulisan ${esc(name)} dan menyelesaikan <b>${done} dari ${DOCS.length}</b> sisi.`, `You’ve played <b>${mine} minutes</b> of ${esc(name)}’s writing and finished <b>${done} of ${DOCS.length}</b> sides.`) : t(`Kamu belum memutar tulisan ${esc(name)}. Mulai dari <button type="button" data-pick="${WORKS[0].key}">yang terbaru</button>.`, `You haven’t played anything by ${esc(name)} yet. Start with <button type="button" data-pick="${WORKS[0].key}">the latest</button>.`);
     const albums = [todayMix(), ...ALBUMS].filter(Boolean);
-    host.innerHTML = `
+    const kepala = `
       <header class="pf-hero">
         <div class="pf-disc" aria-hidden="true"><div class="pf-rec"><span class="pf-label" id="pfLabel"></span><i class="pf-hole"></i></div><span class="pf-shine"></span></div>
         <div class="pf-id">
@@ -3755,8 +3804,7 @@
           </div>
           <p class="pf-you">${you}</p>
         </div>
-      </header>
-
+      </header>`, badan = `
       <section class="pf-sec"><h2 class="pf-h">Sorotan <a class="pf-all" href="#katalog">${t('Semua karya', 'All works')} →</a></h2>
         <ol class="al-tracks pf-hl">${highlights.map((x, i) => `<li style="--k:${i}"><button type="button" data-pick="${x.key}">
           <span class="al-no">${i + 1}</span>${mdisc(x)}<span class="sg-t"><b>${esc(x.title)}</b><span>${badge(x)}${esc(catOf(x.cat).label)}${x.A.CH && x.ch > 1 || x.side !== 'a' ? ' · ' + esc(partOf(x).label) : ''} · ${fmtLong(x.date)}${x.A.CH && x.ch === 1 ? ' · ' + (chapCount(x.A) || x.A.CH.length) + t(' bab', ' chapters') : multi(x.A) && x.side === 'a' ? ' · ' + x.A.S.length + t(' sisi', ' sides') : ''}</span></span>
@@ -3782,6 +3830,9 @@
       ${links.length ? `<section class="pf-sec"><h2 class="pf-h">Tautan</h2><div class="pf-links">${links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${linkIcon(l.url)}<span>${esc(l.label)}</span></a>`).join('')}</div></section>` : ''}
 
       <footer class="pf-sign"><canvas id="pfSign"></canvas><p>${t(`Tanda tangan, dirajut dari huruf-huruf “${esc(name)} · ${esc(SITE.title)}”`, `A signature, woven from the letters “${esc(name)} · ${esc(SITE.title)}”`)}</p></footer>`;
+    host.innerHTML = isDek() ? `<div class="dk-lembar pf-dek">${kepala}</div><aside class="dk-panel" id="pfPanel">${badan}</aside>` : kepala + badan;
+    Papan.muka(name, isDek() ? null : $('.pf-name', host), '', () => quote?.text);
+    if (isDek()) profilDek(host);
     avatarInto($('#pfLabel'), 200);
     $$('canvas[data-cover]', host).forEach(c => requestAnimationFrame(() => paintCover(c, albumOf(c.dataset.cover), Math.min(170, c.parentElement.clientWidth || 170))));
     // potret dan tanda tangan dirajut saat terlihat
@@ -3792,7 +3843,7 @@
       if (el.id === 'pfSign') drawThread(el, (name + ' ' + SITE.title + ' ').repeat(6), { w: 220, h: 220, pad: 8, color: getComputedStyle(el).color, seed: 'tanda/' + name, weight: 1.6, pins: false, animate: true, frames: 160 });
     };
     if ('IntersectionObserver' in window) {
-      pfObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { knit(e.target); pfObs.unobserve(e.target); } }), { root: host, threshold: .35 });
+      pfObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { knit(e.target); pfObs.unobserve(e.target); } }), { root: isDek() ? $('#pfPanel') : host, threshold: .35 });
       ['#pfPortrait', '#pfSign'].forEach(q => { const c = $(q, host); if (c) pfObs.observe(c); });
     } else ['#pfPortrait', '#pfSign'].forEach(q => { const c = $(q, host); if (c) knit(c); });
     host.scrollTop = 0;
@@ -3883,6 +3934,7 @@
   }
   function renderCatalog() {
     const host = $('#ktScroll'); if (!host) return;
+    if (isDek()) { petiKatalog(host); return; }
     const list = ktList(), allMin = WORKS.reduce((n, w) => n + w.minutes, 0), allWords = WORKS.reduce((n, w) => n + w.words, 0);
     const cats = [...new Set(WORKS.map(w => w.cat))].map(c => ({ c, n: WORKS.filter(w => w.cat === c).length }));
     const parts = DOCS.length, done = DOCS.filter(d => ST.done.includes(d.key)).length;
@@ -3911,12 +3963,15 @@
       <p class="kt-count" aria-live="polite">${list.length === WORKS.length ? t(`Semua ${list.length} karya`, `All ${list.length} works`) : t(`${list.length} dari ${WORKS.length} karya`, `${list.length} of ${WORKS.length} works`)} · ${hm(list.reduce((n, w) => n + w.minutes, 0))}${list.length && list.length < WORKS.length ? ` <button type="button" class="kt-reset" data-kt-reset>${t('Lepas saringan', 'Clear filters')}</button>` : ''}</p>
       <div class="kt-body kt-${KT.lens}" id="ktBody">${KT.lens === 'kalimat' ? ktWall(list) : KT.lens === 'peta' ? ktMap(list) : ktShelf(list)}</div>`;
     document.title = `${t('Katalog', 'Catalogue')} · ${SITE.title}`;
+    Papan.muka(t('Katalog', 'Catalogue'), $('.kt-head h2', host));
     worldReady.then(m => { const el = $('#ktScroll .kt-ws'); if (!m) { $('#ktScroll .kt-world')?.remove(); return; } if (el) el.textContent = t(`${m.entries} catatan dari ${m.people} orang, ${m.from}–${m.to}, yang saling menyimpul.`, `${m.entries} notes by ${m.people} people, ${m.from}–${m.to}, knotted into each other.`); });
   }
   $('#ktScroll').addEventListener('click', e => {
+    const sm = e.target.closest('[data-peti]');
+    if (sm) { if (sm.dataset.peti !== PETI.slug) petiKe(PETI.list.findIndex(w => w.slug === sm.dataset.peti)); else petiPutar(bySlug(PETI.slug)); return; }
     const tg = e.target.closest('[data-kt-toggle]');
     if (tg) { const slug = tg.dataset.ktToggle, row = tg.closest('.kt-row'), open = ktOpen !== slug; $$('#ktScroll .kt-row.open').forEach(r => { r.classList.remove('open'); $('.kt-liner', r).hidden = true; $('.kt-main', r).setAttribute('aria-expanded', 'false'); }); ktOpen = open ? slug : null; if (open) { row.classList.add('open'); $('.kt-liner', row).hidden = false; tg.setAttribute('aria-expanded', 'true'); } return; }
-    const pl = e.target.closest('[data-kt-play]'); if (pl) { const d = docByKey(pl.dataset.ktPlay); if (d) openPicker(d.slug, d.side, d.ch); return; }
+    const pl = e.target.closest('[data-kt-play]'); if (pl) { const d = docByKey(pl.dataset.ktPlay); if (d && pl.closest('.dk-bilah')) petiPutar(d); else if (d) openPicker(d.slug, d.side, d.ch); return; }
     const rd = e.target.closest('[data-kt-read]'); if (rd) { const d = docByKey(rd.dataset.ktRead); if (d) { setPlainOnce(d.slug, true); location.hash = hrefOf(d).slice(1); } return; }
     const cd = e.target.closest('[data-kt-card]');
     if (cd) { if (cd.getAttribute('aria-expanded') === 'true') { const d = docByKey(cd.dataset.ktCard); if (d) openPicker(d.slug, d.side, d.ch); } else { $$('#ktScroll .kt-card[aria-expanded="true"]').forEach(x => x.setAttribute('aria-expanded', 'false')); cd.setAttribute('aria-expanded', 'true'); } return; }
@@ -3930,6 +3985,254 @@
   $('#ktScroll').addEventListener('keydown', e => { const g = e.target.closest('.kt-pt'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
   let ktT = 0;
   $('#ktScroll').addEventListener('input', e => { if (e.target.id !== 'ktQ') return; KT.q = e.target.value; clearTimeout(ktT); ktT = setTimeout(() => { const pos = e.target.selectionStart; renderCatalog(); const q = $('#ktQ'); q.focus(); try { q.setSelectionRange(pos, pos); } catch (err) { /* */ } }, 180); });
+
+  /* ======================================================================
+     HALAMAN DI DEK: album, katalog, dan profil memakai badan alat yang sama dengan halaman awal.
+     Lembar gelap memuat bendanya, bilah bawah memuat judul dan tombolnya, panel kanan memuat daftarnya.
+     Di layar yang lebih kecil semuanya memakai susunan ponsel di atas.
+     ====================================================================== */
+  // rel: penggeser bertanda, sama seperti bilah waktu di pemutar; satu garis untuk satu benda
+  const relHTML = label => `<div class="dk-rel" role="slider" tabindex="0" aria-label="${label}" aria-valuemin="1"><b></b><span class="rl-gar"></span><small></small></div>`;
+  function relIsi(el, i, isi) {
+    if (!el) return;
+    const g = $('.rl-gar', el);
+    if (g.children.length !== isi.length) g.innerHTML = '<i></i>'.repeat(isi.length);
+    [...g.children].forEach((x, k) => { x.classList.toggle('on', k === i); x.style.setProperty('--lc', isi[k].ink); x.style.setProperty('--j', Math.min(4, Math.abs(k - i))); });
+    $('b', el).textContent = String(isi.length ? i + 1 : 0).padStart(2, '0'); $('small', el).textContent = String(isi.length).padStart(2, '0');
+    el.setAttribute('aria-valuemax', isi.length); el.setAttribute('aria-valuenow', i + 1); el.setAttribute('aria-valuetext', isi[i] ? isi[i].nama : '');
+  }
+  const TOMBOL = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, PageDown: 5, PageUp: -5 };
+  function geser(host, rel, kini, banyak, ke) {
+    let tarik = false, kunci = 0;
+    const di = e => { const g = $('.rl-gar', rel).getBoundingClientRect(), n = banyak(); if (n) { const k = clamp(Math.floor((e.clientX - g.left) / g.width * n), 0, n - 1); if (k !== kini()) ke(k); } };
+    rel.addEventListener('pointerdown', e => { tarik = true; rel.setPointerCapture(e.pointerId); di(e); });
+    rel.addEventListener('pointermove', e => tarik && di(e));
+    ['pointerup', 'pointercancel'].forEach(k => rel.addEventListener(k, () => { tarik = false; }));
+    host.addEventListener('wheel', e => {
+      const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      e.preventDefault();
+      if (Math.abs(d) < 8 || performance.now() < kunci) return;
+      kunci = performance.now() + 190; ke(clamp(kini() + Math.sign(d), 0, banyak() - 1));
+    }, { passive: false });
+    [host, rel].forEach(x => x.addEventListener('keydown', e => {
+      const n = banyak(), d = TOMBOL[e.key], k = d ? clamp(kini() + d, 0, n - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null;
+      if (k != null) { e.preventDefault(); e.stopPropagation(); if (k !== kini()) ke(k, x === host); }
+    }));
+  }
+  // tinta yang terbaca di atas warna sampul
+  const tintaDi = hex => { const n = parseInt(String(hex).replace('#', ''), 16), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(n >> 16 & 255) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255) > .2 ? '#0D0D0E' : '#F4F4F5'; };
+
+  /* ---------- rak album: sampul berdiri di tepi bilah; yang dipilih menghadap ke depan dan piringannya keluar ---------- */
+  const RAK = { id: null, isi: [] };
+  let dunia = null;
+  worldReady.then(m => { dunia = m; if (m && view === 'album' && isDek()) rakAlbum(RAK.id); });
+  const rakAda = id => {
+    const tm = todayMix(), l = [...(tm ? [tm] : []), ...ALBUMS, ...MIXES.map(mixAlbum).filter(a => a.tracks.length)];
+    const luar = id && id !== 'salasimpul' && !l.some(a => a.id === id) && albumOf(id);
+    if (luar) l.unshift(luar);
+    if (dunia) l.push({ id: 'salasimpul', title: 'Salasimpul', dunia: true, tracks: [] });
+    return l;
+  };
+  const rakTinta = a => (a.dunia ? '#1662FF' : catOf(a.tracks[0].cat).ink);
+  // Salasimpul: satu garis per penulis, titik per catatan, benang di antara catatan yang menyimpul
+  function lukisDunia(cv, S) {
+    const dpr = Math.min(devicePixelRatio || 1, 2), c = cv.getContext('2d'), L = dunia.lanes, N = Math.max(2, dunia.entries);
+    cv.width = cv.height = S * dpr; c.scale(dpr, dpr); c.fillStyle = '#0B0B0D'; c.fillRect(0, 0, S, S);
+    const at = dunia.at || L.map(l => l.map(y => Math.round((y - dunia.from) / Math.max(1, dunia.to + 1 - dunia.from) * (N - 1)))), di = new Map();
+    const X = i => S * (.09 + i / (N - 1) * .82), Y = l => S * (.16 + l / Math.max(1, L.length - 1) * .68), ink = l => (dunia.inks || [])[l] || '#F4F4F5';
+    at.forEach((l, k) => { l.forEach(i => di.set(i, k)); c.globalAlpha = .28; c.fillStyle = ink(k); c.fillRect(S * .09, Y(k), S * .82, .8); });
+    c.lineWidth = Math.max(.7, S * .0026);
+    (dunia.links || []).forEach(([a, b]) => { if (!di.has(a) || !di.has(b)) return; const m = (Y(di.get(a)) + Y(di.get(b))) / 2; c.globalAlpha = .5; c.strokeStyle = ink(di.get(a)); c.beginPath(); c.moveTo(X(a), Y(di.get(a))); c.bezierCurveTo(X(a), m, X(b), m, X(b), Y(di.get(b))); c.stroke(); });
+    c.globalAlpha = 1; at.forEach((l, k) => l.forEach(i => { c.fillStyle = ink(k); c.beginPath(); c.arc(X(i), Y(k), S * .0068, 0, 7); c.fill(); }));
+  }
+  function rakAlbum(id) {
+    const host = $('#alScroll'), isi = rakAda(id), now = playing();
+    const mau = isi.some(a => a.id === id) ? id : isi.some(a => a.id === RAK.id) ? RAK.id : now && isi.some(a => a.id === now.id) ? now.id : isi[0]?.id;
+    const tanda = isi.map(a => a.id).join();
+    if (!$('.rk', host) || RAK.tanda !== tanda) {
+      RAK.tanda = tanda; RAK.isi = isi;
+      host.innerHTML = `<div class="dk-lembar rak"><h2 class="sr-only">${t('Album', 'Albums')}</h2>
+        <div class="rk masuk" role="group" aria-label="${t('Rak album', 'Album shelf')}">${isi.map((a, i) => `<button type="button" class="rk-it" data-rak="${esc(a.id)}" style="--k:${i};--lc:${rakTinta(a)};--tx:${tintaDi(rakTinta(a))}" aria-label="${esc(a.title)}"><span class="rk-badan">
+          <span class="al-sleeve"><span class="al-rec" aria-hidden="true"><i></i></span><canvas></canvas></span><span class="rk-pung" aria-hidden="true"><b>${esc(a.title)}</b></span></span></button>`).join('')}</div>
+        <div class="dk-bilah"><p class="dk-judul" id="rkJudul"></p>${relHTML(t('Geser rak', 'Move along the shelf'))}<div class="al-actions" id="rkAksi"></div></div></div>
+        <aside class="dk-panel" id="rkPanel"></aside>`;
+      const rk = $('.rk', host), ke = k => rakPilih(RAK.isi[k].id);
+      geser(rk, $('.dk-rel', host), () => RAK.isi.findIndex(a => a.id === RAK.id), () => RAK.isi.length, (k, fokus) => { ke(k); if (fokus) $('.rk-it.on', host).focus({ preventScroll: true }); });
+      if (!isi.length) $('#rkPanel').innerHTML = `<p class="al-empty">${t('Belum ada album.', 'No albums yet.')}</p>`;
+      setTimeout(() => rk.classList.remove('masuk'), 1500);
+    }
+    RAK.isi = isi;
+    if (mau) rakPilih(mau, true);
+  }
+  function rakTata() {
+    const rk = $('#alScroll .rk'); if (!rk || !rk.clientWidth) return;
+    const w = rk.clientWidth, h = rk.clientHeight, n = RAK.isi.length, S = Math.round(Math.min(h - 34, w * .47, 600)), T = Math.round(S * .075), sudut = 64 * Math.PI / 180;
+    const kaki = S * Math.cos(sudut) + T * Math.sin(sudut), buka = S * (RAK.isi.find(a => a.id === RAK.id)?.dunia ? 1.06 : 1.54);
+    const langkah = n > 1 ? Math.min(kaki + 26, (w - 72 - buka) / (n - 1)) : 0, lebar = buka + langkah * (n - 1);
+    let x = (w - lebar) / 2 + T * .5;
+    rk.style.setProperty('--s', S + 'px'); rk.style.setProperty('--tb', T + 'px');
+    $$('.rk-it', rk).forEach((el, i) => { const on = RAK.isi[i].id === RAK.id; el.style.setProperty('--x', x.toFixed(1) + 'px'); el.style.setProperty('--w', (on ? S : kaki) + 'px'); x += on ? buka : langkah; });
+    if (rk._s !== S) { rk._s = S; $$('.rk-it', rk).forEach((el, i) => { const a = RAK.isi[i], cv = $('canvas', el); requestAnimationFrame(() => (a.dunia ? lukisDunia(cv, S) : paintCover(cv, a, S))); }); }
+  }
+  function rakPilih(id, diam) {
+    const a = RAK.isi.find(x => x.id === id); if (!a) return;
+    const ganti = RAK.id !== id, now = playing(), on = !!now && now.id === a.id, host = $('#alScroll');
+    RAK.id = id;
+    $$('.rk-it', host).forEach(el => { const s = el.dataset.rak === id; el.classList.toggle('on', s); el.tabIndex = s ? 0 : -1; s ? el.setAttribute('aria-current', 'true') : el.removeAttribute('aria-current'); $('.al-rec', el).classList.toggle('spin', !!now && now.id === el.dataset.rak); });
+    rakTata();
+    relIsi($('.dk-rel', host), RAK.isi.indexOf(a), RAK.isi.map(x => ({ ink: rakTinta(x), nama: x.title })));
+    const pn = $('#rkPanel');
+    if (a.dunia) {
+      $('#rkJudul').innerHTML = `${esc(a.title)}<small>${t('Dunia', 'A world')} · ${dunia.people} ${t('orang', 'people')} · ${dunia.entries} ${t('catatan', 'notes')}</small>`;
+      $('#rkAksi').innerHTML = `<a class="al-play" href="dunia/salasimpul/${LANG === BASE ? '' : '?lang=' + LANG}">${t('Masuk ke kotanya', 'Enter the town')}</a>`;
+      pn.innerHTML = `<p class="ts-h">${t('Sebuah kota', 'A town')}</p><p class="al-note">${t(`${dunia.entries} catatan dari ${dunia.people} orang, ${dunia.from}–${dunia.to}. Setiap catatan menyimpul ke catatan orang lain.`, `${dunia.entries} notes by ${dunia.people} people, ${dunia.from}–${dunia.to}. Every note knots into someone else’s.`)}</p>
+        <div class="rk-suara">${(dunia.voices || []).filter(v => v.q).slice(0, 7).map((v, i) => `<p style="--k:${i}"><q>${esc(v.q)}</q><small>${t('seseorang', 'someone')} · ${v.y}</small></p>`).join('')}</div>`;
+    } else {
+      $('#rkJudul').innerHTML = `${esc(a.title)}<small>${alJenis(a)}</small>`;
+      $('#rkAksi').innerHTML = alAksi(a, on);
+      pn.innerHTML = `<p class="ts-h">${t('Isi album', 'Track list')}</p>${alCatatan(a)}<ol class="al-tracks">${alLagu(a, on)}</ol>`;
+    }
+    pn.scrollTop = 0;
+    const hash = '#album' + (a.dunia ? '' : '-' + a.id);
+    if (ganti && !diam && location.hash !== hash) history.replaceState(null, '', hash);
+    document.title = `${a.title} · ${SITE.title}`;
+    Papan.muka(t('Album', 'Albums'), null, '', () => { const x = RAK.isi.find(y => y.id === RAK.id); return x?.dunia ? dunia.voices?.[0]?.q : x?.note; });
+    if (ganti && booted) Papan.sebut(a.title, rakTinta(a));
+  }
+
+  /* ---------- peti katalog: sampul berderet ke belakang, dibalik satu per satu seperti di toko piringan ---------- */
+  const PETI = { slug: null, list: [], el: new Map() };
+  const petiI = () => Math.max(0, PETI.list.findIndex(w => w.slug === PETI.slug));
+  function petiSampul(w) {
+    if (PETI.el.has(w.slug)) return PETI.el.get(w.slug);
+    const el = document.createElement('button'), ink = catOf(w.cat).ink;
+    el.type = 'button'; el.className = 'kr-s'; el.dataset.peti = w.slug; el.style.cssText = `--lc:${ink};--tx:${tintaDi(ink)}`;
+    el.setAttribute('aria-label', `${w.title}, ${catOf(w.cat).label}, ${w.minutes} ${t('menit', 'minutes')}`);
+    el.innerHTML = `<span class="kr-rec" aria-hidden="true"><i></i></span><span class="kr-m"><canvas aria-hidden="true"></canvas><span class="kr-b"><i>${esc(w.no)}</i><b>${esc(w.title)}</b><small></small><em>${w.minutes}′</em></span></span>`;
+    PETI.el.set(w.slug, el); return el;
+  }
+  function petiLukis(el, w) {
+    const S = el.clientWidth; if (!S || el._s === S) return; el._s = S;
+    drawThread($('canvas', el), fullText(w), { w: S, h: S, pad: S * .06, color: tintaDi(catOf(w.cat).ink), seed: w.key, pins: true, weight: 1.35, max: 1100 });
+  }
+  function petiTata(riak) {
+    const kr = $('#ktScroll .kr'); if (!kr || !kr.clientHeight) return;
+    const h = kr.clientHeight, i = petiI(), muka = Math.round(h * .55), sisa = h - muka - 14, muat = clamp(Math.floor(sisa / 32), 3, 9), langkah = sisa / muat;
+    kr.style.setProperty('--muka', muka + 'px');
+    PETI.list.forEach((w, k) => {
+      const el = petiSampul(w), d = k - i;
+      if (el.parentNode !== kr) { el.style.transition = 'none'; el.classList.add('baru'); kr.append(el); requestAnimationFrame(() => { el.style.transition = ''; el.classList.remove('baru'); }); }
+      el.style.setProperty('--y', (-Math.max(0, d) * langkah).toFixed(1) + 'px'); el.style.setProperty('--sk', (1 - Math.max(0, d) * .021).toFixed(3)); el.style.setProperty('--g', Math.min(.62, Math.max(0, d) * .075).toFixed(3));
+      el.style.setProperty('--tn', riak ? Math.min(240, Math.abs(d) * 26) + 'ms' : '0ms');
+      el.style.zIndex = d < 0 ? 300 + d : 200 - d;
+      el.classList.toggle('on', d === 0); el.classList.toggle('lewat', d < 0); el.classList.toggle('jauh', d > muat);
+      el.tabIndex = d === 0 ? 0 : -1;
+      // pembatas bulan, seperti sekat di peti toko
+      const bln = w.date.slice(0, 7), sebelum = PETI.list[k - 1]?.date.slice(0, 7), urut = KT.sort === 'baru' || KT.sort === 'lama';
+      $('.kr-b small', el).textContent = urut && (bln !== sebelum || d === 0) ? fmt(bln + '-01', { month: 'long', year: 'numeric' }) : '';
+      // benangnya hanya dilukis untuk sampul di sekitar yang terdepan; yang lain cukup tepinya
+      if (Math.abs(d) < 2) petiLukis(el, w); else if (Math.abs(d) > 4 && el._s) { const c = $('canvas', el); c.width = c.height = 0; el._s = 0; }
+    });
+    PETI.el.forEach((el, slug) => { if (el.parentNode && !PETI.list.some(w => w.slug === slug)) el.remove(); });
+  }
+  function petiMuka(w) {
+    const parts = wParts(w), done = wDone(w), ex = w.experience, host = $('#ktScroll');
+    const sub = [esc(catOf(w.cat).label), fmtLong(w.date), w.CH ? `${chN(w)} ${t('bab', 'chapters')}` : parts > 1 ? `${parts} ${t('sisi', 'sides')}` : ''].filter(Boolean).join(' · ');
+    $('.kr-cat', host).innerHTML = `<div style="--lc:${catOf(w.cat).ink}"><p class="kt-line">${esc(w.line)}</p>${w.excerpt && w.excerpt !== w.line ? `<p class="kt-ex">${esc(w.excerpt)}</p>` : ''}
+      <p class="kt-facts"><span><b>${num(w.words)}</b> ${t('kata', 'words')}</span><span><b>${hm(w.minutes)}</b></span>${w.bilingual ? '<span>ID / EN</span>' : ''}</p>
+      ${ex ? `<p class="kr-ix">${IX_ICON}${esc(ixWhere(w))}</p>` : ''}<p class="kt-ring" aria-label="${t(`${done} dari ${parts} selesai`, `${done} of ${parts} finished`)}">${w.CH || multi(w) ? workRings(w) : ''}</p></div>`;
+    $('#krJudul').innerHTML = `${esc(w.title)}<small>${sub}</small>`;
+    $('#krAksi').innerHTML = `${ex ? `<a class="al-btn" href="${esc(ex)}" aria-label="${t('Buka pengalamannya', 'Open the experience')}" title="${t('Buka pengalamannya', 'Open the experience')}">${IX_ICON}</a>` : ''}<button type="button" class="al-btn" data-kt-read="${esc(w.key)}" aria-label="${t('Baca biasa', 'Plain reading')}" title="${t('Baca biasa', 'Plain reading')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5.5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg></button><button type="button" class="al-play" data-kt-play="${esc(w.key)}">${wStarted(w) && !done ? t('Lanjutkan', 'Continue') : t('Putar', 'Play')}</button>`;
+  }
+  function petiKe(k, awal) {
+    const w = PETI.list[k]; if (!w) return;
+    const ganti = PETI.slug !== w.slug; PETI.slug = w.slug;
+    petiTata(!awal); petiMuka(w);
+    relIsi($('#ktScroll .dk-rel'), k, PETI.list.map(x => ({ ink: catOf(x.cat).ink, nama: x.title })));
+    if (ganti && !awal && booted) Papan.sebut(w.title, catOf(w.cat).ink);
+  }
+  // piringannya terangkat dari sampul, lalu pindah ke pemutar
+  function petiPutar(d) {
+    const el = PETI.el.get(d.slug), buka = () => openPicker(d.slug, d.side, d.ch);
+    if (!el || reduced || KT.lens !== 'rak') { buka(); return; }
+    if (el.classList.contains('naik')) return;
+    el.classList.add('naik');
+    setTimeout(() => {
+      const rec = $('.kr-rec', el), a = rec.getBoundingClientRect(), g = rec.cloneNode(true);
+      const S = rec.offsetWidth * (+el.style.getPropertyValue('--sk') || 1), cx = a.left + a.width / 2, cy = a.top + a.height / 2;
+      buka();
+      el.classList.remove('naik');
+      if (!a.width) return;
+      g.className = 'rec-terbang'; g.style.cssText = `--lc:${catOf(d.cat).ink};left:${cx - S / 2}px;top:${cy - S / 2}px;width:${S}px;height:${S}px`;
+      document.body.append(g);
+      // tampilan berganti lewat hashchange, jadi tempat mendaratnya baru ada sesudahnya
+      setTimeout(() => {
+        const b = $('#pkDisc').getBoundingClientRect(); if (!b.width) { g.remove(); return; }
+        const an = g.animate([{ transform: 'rotate(60deg)' }, { transform: `translate(${b.left + b.width / 2 - cx}px, ${b.top + b.height / 2 - cy}px) rotate(200deg) scale(${b.width / S})` }], { duration: 560, easing: 'cubic-bezier(.35, .1, .2, 1)', fill: 'forwards' });
+        an.finished.then(() => g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished).catch(() => {}).then(() => g.remove());
+      }, 60);
+    }, 430);
+  }
+  function petiKatalog(host) {
+    const list = PETI.list = ktList(), parts = DOCS.length, done = DOCS.filter(d => ST.done.includes(d.key)).length;
+    const cats = [...new Set(WORKS.map(w => w.cat))].map(c => ({ c, n: WORKS.filter(w => w.cat === c).length })).sort((a, b) => b.n - a.n), maks = Math.max(...cats.map(x => x.n));
+    const chip = (attr, val, label, on) => `<button type="button" class="kt-chip" ${attr}="${val}" aria-pressed="${on}">${label}</button>`;
+    let baru = false;
+    if (!$('.peti', host)) {
+      baru = true;
+      host.innerHTML = `<div class="dk-lembar peti"><h2 class="sr-only">${t('Katalog', 'Catalogue')}</h2>
+        <div class="kr masuk" role="group" aria-label="${t('Peti piringan. Gulir atau tekan panah untuk membalik.', 'Record crate. Scroll or use the arrow keys to flip through.')}"></div><div class="kr-cat" aria-live="polite"></div><p class="kr-kosong">${t('Tidak ada karya yang cocok. Coba lepas satu saringan.', 'Nothing matches. Try removing a filter.')}</p>
+        <div class="kt-body" id="ktBody"></div>
+        <div class="dk-bilah"><p class="dk-judul" id="krJudul"></p>${relHTML(t('Geser peti', 'Move through the crate'))}<div class="al-actions" id="krAksi"></div></div></div>
+        <div class="dk-atas"></div><aside class="dk-panel" id="ktPanel"></aside>`;
+      const kr = $('.kr', host);
+      geser(kr, $('.dk-rel', host), petiI, () => PETI.list.length, (k, fokus) => { petiKe(k); if (fokus) $('.kr-s.on', kr)?.focus({ preventScroll: true }); });
+      setTimeout(() => kr.classList.remove('masuk'), 1500);
+    }
+    $('.dk-atas', host).innerHTML = `<div class="kt-seg" role="group" aria-label="${t('Cara melihat', 'View')}">${[['rak', t('Peti', 'Crate')], ['kalimat', t('Kalimat pertama', 'First lines')], ['peta', t('Peta', 'Map')]].map(([k, v]) => `<button type="button" data-kt-lens="${k}" aria-pressed="${KT.lens === k}">${v}</button>`).join('')}</div>`;
+    const pn = $('#ktPanel'), atas = pn.scrollTop;
+    pn.innerHTML = `<p class="ts-h">${list.length === WORKS.length ? t(`${list.length} karya`, `${list.length} works`) : t(`${list.length} dari ${WORKS.length} karya`, `${list.length} of ${WORKS.length} works`)} · ${hm(list.reduce((n, w) => n + w.minutes, 0))}</p>
+      <label class="kt-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input type="search" id="ktQ" placeholder="${t('Cari judul atau kalimat', 'Search titles or lines')}" value="${esc(KT.q)}" aria-label="${t('Cari karya', 'Search works')}"></label>
+      <div class="kp-jenis" role="group" aria-label="${t('Jenis karya', 'Kinds of work')}">${cats.map(({ c, n }) => `<button type="button" data-kt-cat="${esc(c)}" aria-pressed="${KT.cat === c}" style="--lc:${catOf(c).ink};--p:${(n / maks).toFixed(3)}"><span>${esc(catOf(c).label)}</span><i aria-hidden="true"></i><b>${n}</b></button>`).join('')}</div>
+      <p class="kt-lab">${t('Waktu yang kamu punya', 'Time you have')}</p><div class="kp-baris">${[[5, '≤ 5′'], [15, '≤ 15′'], [30, '≤ 30′'], [-1, '> 30′']].map(([v, l]) => chip('data-kt-time', v, l, KT.time === v)).join('')}</div>
+      <p class="kt-lab">${t('Urut', 'Sort')}</p><div class="kp-baris">${[['baru', t('Terbaru', 'Newest')], ['lama', t('Terlama', 'Oldest')], ['pendek', t('Terpendek', 'Shortest')], ['panjang', t('Terpanjang', 'Longest')]].map(([k, v]) => chip('data-kt-sort', k, v, KT.sort === k)).join('')}</div>
+      <div class="kp-baris dua">${chip('data-kt-flag', 'ix', IX_ICON + t('Interaktif', 'Interactive'), KT.ix)}${chip('data-kt-flag', 'unread', t('Belum kubaca', 'Not read yet'), KT.unread)}${chip('data-kt-sort', 'acak', t('Kocok peti', 'Shuffle'), KT.sort === 'acak')}<button type="button" class="kt-chip" data-kt-reset${KT.cat || KT.ix || KT.unread || KT.time || KT.q ? '' : ' disabled'}>${t('Lepas saringan', 'Clear filters')}</button></div>
+      <p class="kt-you">${done ? t(`Kamu sudah menyelesaikan <b>${done} dari ${parts}</b> sisi dan bab.`, `You have finished <b>${done} of ${parts}</b> sides and chapters.`) : t('Belum ada yang kamu selesaikan. Semuanya masih menunggu.', 'Nothing finished yet. Everything is still waiting.')}</p>`;
+    pn.scrollTop = atas;
+    const lb = $('.peti', host); lb.dataset.lens = KT.lens; lb.classList.toggle('kosong', !list.length);
+    const body = $('#ktBody'); body.className = `kt-body kt-${KT.lens}`;
+    body.innerHTML = KT.lens === 'kalimat' ? ktWall(list) : KT.lens === 'peta' ? ktMap(list) : ''; body.scrollTop = 0;
+    document.title = `${t('Katalog', 'Catalogue')} · ${SITE.title}`;
+    Papan.muka(t('Katalog', 'Catalogue'), null, '', () => bySlug(PETI.slug)?.line);
+    if (list.length) petiKe(baru || !list.some(w => w.slug === PETI.slug) || KT.sort !== PETI.sort ? Math.max(0, KT.sort === PETI.sort ? list.findIndex(w => w.slug === PETI.slug) : 0) : petiI(), true);
+    else { petiTata(); relIsi($('.dk-rel', host), 0, []); }
+    PETI.sort = KT.sort;
+  }
+
+  /* ---------- profil: piringan penulis di pemutar yang sama; jarumnya masuk selama panelnya dibaca ---------- */
+  function profilDek(host) {
+    const lb = $('.pf-dek', host), pn = $('#pfPanel'), sec = $$('.pf-sec', pn), nama = sec.map(x => ($('.pf-h', x).firstChild.textContent || '').trim());
+    const id = $('.pf-id', lb), bl = document.createElement('div');
+    bl.className = 'dk-bilah';
+    bl.innerHTML = `<p class="dk-judul">${esc(SITE.author)}<small>${$('.pf-kick', id).textContent}</small></p>`;
+    bl.append($('.pf-you', id), $('.pf-actions', id));
+    lb.append(bl, Object.assign(document.createElement('div'), { className: 'pk-sides pf-bab', innerHTML: nama.map((n, i) => `<button type="button" data-bab="${i}">${esc(n)}</button>`).join('') }));
+    $('.pf-disc', lb).insertAdjacentHTML('beforeend', `<i class="pk-needle" aria-hidden="true"></i><svg class="pk-arm" viewBox="0 0 60 220" aria-hidden="true"><circle class="arm-base" cx="30" cy="22" r="17"/><circle class="arm-pivot" cx="30" cy="22" r="7"/><path class="arm-rod" d="M30 22 L30 168 Q30 182 22 190"/><rect class="arm-head" x="10" y="184" width="18" height="28" rx="4" transform="rotate(18 19 198)"/></svg>`);
+    const disc = $('.pf-disc', lb), btn = $$('[data-bab]', lb); let kini = -1, tm = 0;
+    const jarum = () => {
+      const sisa = pn.scrollHeight - pn.clientHeight, p = sisa > 0 ? pn.scrollTop / sisa : 0, rho = .47 - p * .21;
+      disc.style.setProperty('--nr', (rho * 2).toFixed(4)); disc.style.setProperty('--arm', armAngle(rho).toFixed(2) + 'deg');
+      const garis = pn.scrollTop + pn.clientHeight * .3; let k = 0; sec.forEach((x, i) => { if (x.offsetTop <= garis) k = i; }); if (p > .985) k = sec.length - 1;
+      if (k === kini) return;
+      const awal = kini < 0; kini = k; btn.forEach((b, i) => b.setAttribute('aria-selected', String(i === k)));
+      clearTimeout(tm); if (!awal) tm = setTimeout(() => { if (view === 'tentang') Papan.sebut(nama[k]); }, 260);
+    };
+    pn.addEventListener('scroll', jarum, { passive: true });
+    $('.pf-bab', lb).addEventListener('click', e => { const b = e.target.closest('[data-bab]'); if (b) pn.scrollTo({ top: sec[+b.dataset.bab].offsetTop - 22, behavior: reduced ? 'auto' : 'smooth' }); });
+    lb.addEventListener('wheel', e => { pn.scrollBy({ top: e.deltaY }); }, { passive: true });
+    requestAnimationFrame(() => { jarum(); disc.classList.add('needle'); });
+  }
+  let dkT; addEventListener('resize', () => { clearTimeout(dkT); dkT = setTimeout(() => { if (!isDek()) return; if (view === 'album') rakTata(); if (view === 'katalog' && PETI.list.length) petiTata(); }, 170); });
 
   avatarInto($('#pillAva'), 22);
   $('#thTitle').addEventListener('click', () => go('tentang'));
@@ -4019,7 +4322,13 @@
   }
   addEventListener('resize', () => { clearTimeout(initPutar._t); initPutar._t = setTimeout(() => { paintDiscs(); setMin(PV.min, false); if (atPicker() && PK.slug) selectPk(PK.slug, false); }, 200); });
   // jendela melebar atau menyempit melewati batas dek: susunan tumpukan ikut berganti
-  dekMQ.addEventListener?.('change', () => { win.classList.toggle('dek', isDek()); layoutCrate(); syncPill(); Papan.ukur(); });
+  dekMQ.addEventListener?.('change', () => {
+    win.classList.toggle('dek', isDek()); layoutCrate(); syncPill();
+    if (!isDek()) Papan.pulang();
+    ['#alScroll', '#ktScroll', '#pfScroll'].forEach(q => { $(q).innerHTML = ''; });
+    if (['album', 'katalog', 'tentang', 'sapa'].includes(view)) route();
+    Papan.ukur();
+  });
 
   /* ======================================================================
      PWA: pasang di layar utama, baca tanpa sinyal

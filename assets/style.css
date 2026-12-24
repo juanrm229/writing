@@ -2165,3 +2165,299 @@ button.pf-now-c:hover { transform: translateY(-3px); }
   .win.dek .pk-actions .pk-listen { width: 46px; height: 46px; }
   .win.dek .pk-go { min-width: 0; height: 48px; padding: 0 22px; }
 }
+
+/* papan titik di judul halaman (layar kecil): tempat dan ukurannya sama dengan judul biasanya */
+:is(.al-head h2, .al-info h2, .kt-head h2, .pf-name).titik { position: relative; -webkit-text-fill-color: transparent; animation: none; overflow: hidden; }
+:is(.al-head h2, .al-info h2, .kt-head h2, .pf-name).titik canvas { position: absolute; left: 0; top: 0; display: block; }
+
+/* ================================================================
+   HALAMAN DI DEK: badan alatnya tetap, isinya yang berganti.
+   .dk-lembar tepat di atas lembar gelap, .dk-bilah di dasarnya, .dk-panel di atas panel kanan.
+   ================================================================ */
+.win.dek:not([data-view="baca"]) .viewpill { left: 28px; top: 14px; }
+.win.dek:not([data-view="baca"]) .view-putar { display: flex; }
+.win.dek:not([data-view="putar"], [data-view="pilih"], [data-view="baca"]) :is(.crate, .th-round, .th-pills, .turn-setup > *) { visibility: hidden; animation: none; }
+.win.dek:not([data-view="putar"], [data-view="pilih"], [data-view="baca"]) .turn-setup { overflow: hidden; }
+.win.dek :is(.view-album, .view-katalog, .view-tentang) { pointer-events: none; }
+.win.dek :is(.al-scroll, .kt-scroll, .pf-scroll) { overflow: visible; padding: 0; }
+.win.dek .kt-scroll > * { max-width: none; margin: 0; }
+.win.dek .dk-lembar {
+  position: absolute; container-type: size; overflow: hidden; border-radius: 34px; pointer-events: none;
+  inset: var(--dk-top) calc(var(--dk-pad) + var(--dk-set) + var(--dk-gap) + 8px) calc(var(--dk-pad) + 8px) calc(var(--dk-pad) + 8px);
+  --k-ink: var(--t-ink); --k-muted: var(--t-muted); --k-panel: var(--t-panel); --k-card: var(--t-card); --k-line: var(--t-line);
+  color: var(--t-sheet-ink);
+}
+.win.dek .dk-lembar > * { pointer-events: auto; }
+.win.dek :is(.kr-cat, .kt-body, .pf-dek > .pf-hero, .pf-bab) {
+  --t-ink: var(--t-sheet-ink); --t-panel: var(--t-sheet); --t-bg: var(--t-sheet);
+  --t-muted: color-mix(in srgb, var(--t-sheet-ink) 60%, var(--t-sheet)); --t-card: color-mix(in srgb, var(--t-sheet-ink) 9%, var(--t-sheet));
+  --t-btn: color-mix(in srgb, var(--t-sheet-ink) 13%, var(--t-sheet)); --t-line: color-mix(in srgb, var(--t-sheet-ink) 20%, var(--t-sheet));
+}
+.win.dek .dk-panel {
+  position: absolute; top: 0; right: var(--dk-pad); bottom: var(--dk-pad); width: var(--dk-set); padding: 24px 18px 28px; pointer-events: auto;
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; border-radius: 40px; color: var(--t-ink);
+}
+.win.dek .dk-panel::-webkit-scrollbar { display: none; }
+.win.dek .dk-atas { position: absolute; top: 0; right: calc(var(--dk-pad) + var(--dk-set) + var(--dk-gap) + 16px); height: var(--dk-top); display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+.win.dek .dk-atas .kt-seg { box-shadow: inset 0 0 0 1px var(--t-line); height: 44px; border-radius: 22px; padding: 4px; }
+.win.dek .dk-atas .kt-seg button { height: 36px; border-radius: 18px; padding: 0 14px; }
+
+/* bilah bawah: judul, rel, tombol */
+.win.dek .dk-bilah {
+  position: absolute; z-index: 400; left: var(--dk-tepi); right: var(--dk-tepi); bottom: var(--dk-tepi); height: var(--dk-bar); padding: 0 18px 0 26px; border-radius: 28px;
+  display: grid; grid-template-columns: minmax(0, 25fr) minmax(0, 42fr) auto; align-items: center; gap: 22px; background: var(--t-panel); color: var(--t-ink); box-shadow: 0 -14px 40px -10px rgb(0 0 0 / .5);
+}
+.win.dek .dk-judul { min-width: 0; margin: 0; font: 500 21px/1.15 var(--f-ui); letter-spacing: -.02em; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.win.dek .dk-judul small { display: block; margin-top: 4px; font: 400 12.5px/1.3 var(--f-ui); letter-spacing: 0; color: var(--t-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; }
+.win.dek .dk-bilah .al-actions, .win.dek .dk-bilah .pf-actions { margin: 0; gap: 8px; flex-wrap: nowrap; justify-content: flex-end; }
+.win.dek .dk-bilah .al-play { order: 9; height: 56px; min-width: 116px; padding: 0 26px; border-radius: 28px; justify-content: center; background: var(--t-ink); color: var(--t-panel); font-size: 15px; text-decoration: none; white-space: nowrap; }
+.win.dek .dk-bilah .al-play svg { display: none; }
+.win.dek .dk-bilah .al-play:hover { transform: scale(1.04); }
+.win.dek .dk-bilah .al-btn { flex: none; width: 48px; height: 48px; text-decoration: none; }
+.win.dek .dk-bilah .al-btn svg { fill: none; }
+.win.dek .dk-rel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; height: 60px; padding: 0 16px; border-radius: 30px; background: var(--t-card); box-shadow: inset 0 0 0 1px var(--t-line); cursor: ew-resize; touch-action: none; user-select: none; }
+.win.dek .dk-rel:focus-visible { outline: 2px solid var(--tk-blue); outline-offset: 2px; }
+.win.dek .dk-rel :is(b, small) { font: 900 19px/1 "Doto", ui-monospace, monospace; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.win.dek .dk-rel small { color: var(--t-muted); font-size: 15px; }
+.win.dek .rl-gar { display: flex; align-items: center; height: 100%; }
+.win.dek .rl-gar i { flex: 1; height: 100%; position: relative; }
+.win.dek .rl-gar i::before { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: calc(24px - var(--j, 4) * 3.4px); border-radius: 2px; translate: -50% -50%; background: var(--t-ink); opacity: .28; transition: height .35s var(--spring), opacity .25s, background-color .25s; }
+.win.dek .rl-gar i.on::before { height: 34px; width: 5px; border-radius: 3px; opacity: 1; background: var(--lc); box-shadow: 0 0 0 1px color-mix(in srgb, var(--t-ink) 22%, transparent); }
+
+/* ---------- rak album ---------- */
+.win.dek .rk { position: absolute; left: 0; right: 0; top: calc(var(--dk-papan) - 26px); bottom: calc(var(--dk-tepi) + var(--dk-bar)); perspective: 1500px; perspective-origin: 50% 34%; }
+.win.dek .rk::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: -6px; height: 90px; background: radial-gradient(50% 100% at 50% 100%, color-mix(in srgb, var(--t-sheet-ink) 13%, transparent), transparent); }
+.win.dek .rk-it { position: absolute; left: 0; bottom: 0; width: var(--w); height: var(--s); padding: 0; border: 0; background: none; cursor: pointer; transform: translateX(var(--x)); transform-style: preserve-3d; transition: transform .8s cubic-bezier(.3, 1.12, .4, 1); outline: none; }
+.win.dek .rk-badan { position: absolute; left: 0; bottom: 0; display: block; width: var(--s); height: var(--s); transform-origin: 0 100%; transform-style: preserve-3d; transform: rotateY(64deg); transition: transform .8s cubic-bezier(.3, 1.12, .4, 1); }
+.win.dek .rk-it:not(.on):hover .rk-badan, .win.dek .rk-it:not(.on):focus-visible .rk-badan { transform: rotateY(52deg) translateZ(18px); }
+.win.dek .rk-it.on .rk-badan { transform: rotateY(0) translateZ(30px); }
+.win.dek .rk-it .al-sleeve { width: 100%; max-width: none; height: 100%; transform-style: preserve-3d; }
+.win.dek .rk-it .al-sleeve canvas { border-radius: 2px 5px 5px 2px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14), 0 24px 40px -18px rgb(0 0 0 / .8); }
+.win.dek .rk-it .al-sleeve::after { content: ""; position: absolute; z-index: 2; inset: 0; border-radius: 2px 5px 5px 2px; background: linear-gradient(90deg, rgb(255 255 255 / .16), transparent 3%, transparent 60%, rgb(0 0 0 / .35)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); transition: opacity .6s; }
+.win.dek .rk-it.on .al-sleeve::after { opacity: .5; }
+.win.dek .rk-it .al-rec { transform: translate3d(0, 0, -2px); opacity: 0; transition: transform .9s .12s cubic-bezier(.25, 1.1, .4, 1), opacity .1s .7s; }
+.win.dek .rk-it.on .al-rec { transform: translate3d(52%, 0, -2px); opacity: 1; transition: transform .9s .28s cubic-bezier(.25, 1.1, .4, 1), opacity .1s .2s; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 10px 30px -10px rgb(0 0 0 / .6); }
+.win.dek .rk-it .al-rec.spin { animation: none; }
+.win.dek .rk-it .al-rec.spin i { animation: spin 4s linear infinite; }
+.win.dek .rk-it[data-rak="salasimpul"] .al-rec { display: none; }
+.win.dek .rk-pung { position: absolute; left: calc(var(--tb) * -1); top: 0; width: var(--tb); height: 100%; transform-origin: 100% 50%; transform: rotateY(-90deg); background: linear-gradient(90deg, rgb(0 0 0 / .28), transparent 40%, rgb(255 255 255 / .12)), var(--lc); color: var(--tx); border-radius: 3px 0 0 3px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+.win.dek .rk-pung b { position: absolute; left: 50%; top: 18px; max-height: calc(100% - 36px); translate: -50% 0; writing-mode: vertical-rl; font: 900 clamp(13px, calc(var(--tb) * .62), 21px)/1 "Doto", ui-monospace, monospace; letter-spacing: 0; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+.win.dek .rk-it:focus-visible .al-sleeve::after { box-shadow: inset 0 0 0 3px var(--tk-blue); opacity: 1; }
+.win.dek .rk.masuk .rk-it { animation: rkIn .9s cubic-bezier(.2, .9, .25, 1) both; animation-delay: calc(var(--k) * 70ms); }
+@keyframes rkIn { from { opacity: 0; translate: 220px 0; } }
+.win.dek .dk-panel .ts-h { margin: 0 0 16px; }
+.win.dek #rkPanel .al-note { margin: 0 8px 16px; max-width: none; font-size: 17px; text-wrap: pretty; }
+.win.dek #rkPanel .al-tracks button { grid-template-columns: 22px 34px minmax(0, 1fr) auto auto; gap: 10px; padding: 11px 10px; }
+.win.dek #rkPanel .al-tracks .sg-t b { white-space: normal; font-weight: 500; line-height: 1.25; }
+.win.dek #rkPanel .al-tracks .mdisc { width: 34px; height: 34px; }
+.win.dek .rk-suara { display: grid; gap: 12px; margin: 20px 0 0; }
+.win.dek .rk-suara p { padding: 16px 18px; border-radius: 22px; background: var(--t-card); box-shadow: inset 0 0 0 1px var(--t-line); animation: rowIn .5s var(--ease-out) both; animation-delay: calc(var(--k) * 60ms); }
+.win.dek .rk-suara q { display: block; font: italic 400 17px/1.4 var(--f-read); }
+.win.dek .rk-suara small { display: block; margin-top: 8px; font-size: 12px; color: var(--t-muted); }
+
+/* ---------- peti katalog: bilah bawah menjadi dinding depan petinya ---------- */
+.win.dek .kr { --kw: min(60cqw, 640px); position: absolute; left: 3.2cqw; width: var(--kw); top: calc(var(--dk-papan) - 12px); bottom: calc(var(--dk-tepi) + var(--dk-bar)); clip-path: inset(-30px -60px 0 -60px); }
+.win.dek .kr-s { position: absolute; left: 0; top: calc(100% - var(--muka)); width: 100%; aspect-ratio: 1; padding: 0; border: 0; background: none; color: var(--tx); text-align: left; cursor: pointer; outline: none;
+  transform-origin: 50% 0; transform: translateY(var(--y, 0)) scale(var(--sk, 1)); transition: transform .52s cubic-bezier(.3, 1.1, .4, 1) var(--tn, 0ms), opacity .3s var(--tn, 0ms); }
+.win.dek .kr-s:not(.on):not(.lewat):hover { transform: translateY(calc(var(--y, 0) - 12px)) scale(var(--sk, 1)); transition-duration: .25s; transition-delay: 0ms; }
+.win.dek .kr-s.jauh { opacity: 0; pointer-events: none; }
+.win.dek .kr-s.lewat { transform: perspective(1300px) translateY(64%) rotateX(-74deg) scale(1.02); opacity: 0; pointer-events: none; transition: transform .5s cubic-bezier(.5, 0, .7, .5) var(--tn, 0ms), opacity .16s calc(var(--tn, 0ms) + .34s); }
+.win.dek .kr-s.baru { opacity: 0; }
+.win.dek .kr-m { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: 8px 8px 0 0; background: var(--lc); box-shadow: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 0 0 1px rgb(255 255 255 / .13), 0 -10px 22px -10px rgb(0 0 0 / .6); }
+.win.dek .kr-m::after { content: ""; position: absolute; inset: 0; background: #000; opacity: var(--g, 0); transition: opacity .5s; pointer-events: none; }
+.win.dek .kr-m canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; translate: 0 9%; opacity: .9; }
+.win.dek .kr-b { position: relative; z-index: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; height: 38px; padding: 0 18px 0 16px; background: linear-gradient(var(--lc) 60%, transparent); }
+.win.dek .kr-b :is(i, em, small) { font: 900 15px/1 "Doto", ui-monospace, monospace; font-style: normal; }
+.win.dek .kr-b small { font-size: 13px; text-transform: uppercase; opacity: .8; }
+.win.dek .kr-b b { font: 500 17px/1.2 var(--f-read); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.win.dek .kr-s.on .kr-b { height: 58px; padding-top: 4px; }
+.win.dek .kr-s.on .kr-b b { font-size: 25px; }
+.win.dek .kr-s:focus-visible .kr-m { box-shadow: inset 0 0 0 3px var(--tk-blue); }
+.win.dek .kr-rec { position: absolute; left: 7%; top: 3%; width: 86%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; opacity: 0; background: repeating-radial-gradient(circle, rgb(255 255 255 / .06) 0 .6px, transparent .9px 2.6px), #0C0C0D; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); }
+.win.dek .kr-rec i { width: 36%; height: 36%; border-radius: 50%; background: var(--lc); }
+.win.dek .kr-s.naik .kr-rec { opacity: 1; transform: translateY(-46%) rotate(60deg); transition: transform .5s cubic-bezier(.3, 1.2, .5, 1); }
+.win.dek .kr.masuk .kr-s:not(.lewat, .jauh) { animation: krIn .75s cubic-bezier(.2, 1, .3, 1) both; animation-delay: calc((200ms - var(--g, 0) * 260ms)); }
+@keyframes krIn { from { opacity: 0; translate: 0 180px; } }
+.win.dek .kr-cat { position: absolute; left: calc(3.2cqw + min(60cqw, 640px) + 3cqw); right: 3.4cqw; top: calc(var(--dk-papan) + 6px); bottom: calc(var(--dk-tepi) + var(--dk-bar) + 24px); display: grid; align-items: end; overflow: hidden; color: var(--t-ink); }
+.win.dek .kr-cat > div { animation: krTeks .6s .12s var(--ease-out) both; }
+@keyframes krTeks { from { opacity: 0; transform: translateY(12px); filter: blur(4px); } }
+.win.dek .kr-cat .kt-line { margin: 0 0 16px; font-size: clamp(20px, 2.7cqw, 31px); line-height: 1.28; text-wrap: pretty; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; }
+.win.dek .kr-cat .kt-ex { font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.win.dek .kr-cat .kt-facts { margin-bottom: 10px; }
+.win.dek .kr-ix { display: flex; align-items: center; gap: 7px; margin: 0 0 12px; font-size: 13px; color: var(--t-ink); }
+.win.dek .kr-ix svg { width: 13px; height: 13px; fill: currentColor; flex: none; }
+.win.dek #krAksi a.al-btn svg { width: 15px; height: 15px; fill: currentColor; stroke: none; }
+.win.dek .kr-cat .kt-ring .ring { background: radial-gradient(closest-side, var(--t-sheet) 76%, transparent 78%), conic-gradient(var(--go) calc(var(--p) * 1%), var(--t-line) 0); color: var(--t-muted); }
+.win.dek .kr-cat .kt-ring .ring.done { background: var(--go); color: #0D1A05; }
+.win.dek .kr-kosong { display: none; position: absolute; left: 0; right: 0; top: 52%; text-align: center; font: italic 400 24px var(--f-read); color: var(--t-sheet-ink); }
+.win.dek .peti[data-lens="rak"] .kt-body, .win.dek .peti:not([data-lens="rak"]) :is(.kr, .kr-cat, .dk-bilah) { display: none; }
+.win.dek .peti.kosong :is(.kr, .kr-cat, .kt-body) { visibility: hidden; }
+.win.dek .peti.kosong .kr-kosong { display: block; }
+.win.dek .peti .kt-body { position: absolute; left: 0; right: 0; top: calc(var(--dk-papan) - 14px); bottom: 0; overflow-y: auto; scrollbar-width: none; padding: 0 26px 28px; color: var(--t-ink); -webkit-mask-image: linear-gradient(transparent, #000 18px); mask-image: linear-gradient(transparent, #000 18px); }
+.win.dek .peti .kt-body::-webkit-scrollbar { display: none; }
+.win.dek .peti .kt-hint { text-align: center; }
+.win.dek .peti .kt-plot { background: none; box-shadow: none; }
+.win.dek .peti .kt-plot svg { width: 100%; height: auto; max-height: calc(100cqh - var(--dk-papan) - 80px); }
+.win.dek .peti .kt-legend { justify-content: center; }
+.win.dek .peti .kt-card { background: var(--t-card); }
+.win.dek .peti .kt-who b { color: var(--t-ink); }
+.win.dek #ktPanel { display: flex; flex-direction: column; gap: 10px; }
+.win.dek #ktPanel > * { flex: none; margin: 0; }
+.win.dek #ktPanel .ts-h { margin-bottom: 8px; }
+.win.dek #ktPanel .kt-search { height: 48px; border-radius: 24px; }
+.win.dek #ktPanel .kt-lab { margin: 12px 8px 0; }
+.win.dek .kp-jenis { display: grid; margin-top: 6px !important; padding: 8px; border-radius: 26px; background: var(--t-card); box-shadow: inset 0 0 0 1px var(--t-line); }
+.win.dek .kp-jenis button { display: grid; grid-template-columns: 92px minmax(0, 1fr) 24px; align-items: center; gap: 12px; height: clamp(34px, 4.6vh, 42px); padding: 0 12px; border: 0; border-radius: 19px; background: none; color: inherit; font: 500 14px var(--f-ui); text-align: left; cursor: pointer; transition: background-color .2s, opacity .25s; }
+.win.dek .kp-jenis button:hover { background: var(--t-btn); }
+.win.dek .kp-jenis i { height: 10px; width: calc(var(--p) * 100%); min-width: 10px; border-radius: 5px; background: var(--lc); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t-ink) 22%, transparent); }
+.win.dek .kp-jenis b { font: 900 16px "Doto", ui-monospace, monospace; text-align: right; }
+.win.dek .kp-jenis:has([aria-pressed="true"]) button:not([aria-pressed="true"]) { opacity: .45; }
+.win.dek .kp-jenis [aria-pressed="true"] { background: var(--t-btn); }
+.win.dek .kp-baris { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.win.dek .kp-baris .kt-chip { justify-content: center; height: 40px; padding: 0 4px; border-radius: 20px; font-size: 12.5px; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--t-line); background: var(--t-card); }
+.win.dek .kp-baris .kt-chip[aria-pressed="true"] { background: var(--t-ink); color: var(--t-panel); }
+.win.dek .kp-baris .kt-chip:disabled { opacity: .4; cursor: default; }
+.win.dek .kp-baris.dua { grid-template-columns: 1fr 1fr; margin-top: 8px; }
+.win.dek #ktPanel .kt-you { margin: auto 8px 0; padding-top: 14px; text-align: center; text-wrap: balance; }
+
+/* ---------- profil: pemutar yang sama, piringannya bergambar penulis ---------- */
+.win.dek .pf-hero { position: static; display: block; max-width: none; margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; pointer-events: none; color: var(--t-ink); }
+.win.dek .pf-hero::before, .win.dek .pf-hero::after { display: none; }
+.win.dek .pf-disc { --d: var(--dk-d); position: absolute; left: var(--dk-x); top: var(--dk-papan); width: var(--d); height: var(--d); margin-left: calc(var(--d) / -2); pointer-events: auto; }
+.win.dek .pf-rec { animation-duration: 24s; }
+.win.dek .pf-label { width: 40%; }
+.win.dek .pf-hole { background: var(--t-sheet); }
+.win.dek .pf-disc .pk-arm { z-index: 4; }
+.win.dek .pf-disc .pk-needle { opacity: .9; }
+.win.dek .pf-disc.needle .pk-arm { transform: rotate(var(--arm, 15deg)); }
+.win.dek .pf-disc .pk-needle { transition: width .2s linear; }
+.win.dek .pf-id { position: static; display: block; }
+.win.dek .pf-id > :is(.pf-kick, .pf-name) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.win.dek .pf-tag { display: none; }
+.win.dek .pf-stats { position: absolute; left: 28px; bottom: calc(var(--dk-bar) + var(--dk-tepi) + 20px); margin: 0; flex-direction: column; flex-wrap: nowrap; gap: 14px; }
+.win.dek .pf-stats dd { font-size: clamp(26px, 3.2cqw, 38px); }
+.win.dek .pf-bab { bottom: calc(var(--dk-bar) + var(--dk-tepi) + 18px); }
+.win.dek .pf-bab { display: flex; }
+.win.dek .pf-bab button { border: 0; color: var(--t-muted); font: 500 13.5px var(--f-ui); cursor: pointer; }
+.win.dek .pf-bab button[aria-selected="true"] { color: var(--t-sheet); }
+.win.dek .pf-dek .dk-bilah { grid-template-columns: minmax(0, 18fr) minmax(0, 40fr) auto; }
+.win.dek .pf-dek .pf-you { margin: 0; font-size: 14px; line-height: 1.45; text-wrap: pretty; }
+.win.dek .pf-dek .pf-radio { height: 48px; padding: 0 18px 0 14px; border-radius: 24px; background: var(--t-card); color: var(--t-ink); box-shadow: inset 0 0 0 1px var(--t-line); font-weight: 500; font-size: 14px; white-space: nowrap; }
+.win.dek #pfPanel { padding: 22px 18px 40px; }
+.win.dek #pfPanel .pf-sec { margin: 0 0 40px; max-width: none; animation: none; }
+.win.dek #pfPanel .pf-h { margin: 0 6px 12px; font-size: 24px; }
+.win.dek #pfPanel .pf-all { margin-top: 5px; }
+.win.dek #pfPanel .al-tracks button { grid-template-columns: 34px minmax(0, 1fr) auto auto !important; gap: 10px; padding: 9px 8px; }
+.win.dek #pfPanel .al-tracks .al-no { display: none; }
+.win.dek #pfPanel .al-tracks .mdisc { width: 34px; height: 34px; }
+.win.dek #pfPanel .pf-now { grid-template-columns: 1fr; }
+.win.dek #pfPanel .pf-now-c { min-height: 0; }
+.win.dek #pfPanel .pf-about { display: block; }
+.win.dek #pfPanel .pf-bio { font-size: 17px; line-height: 1.65; margin: 0 6px; }
+.win.dek #pfPanel .pf-portrait { margin-top: 26px; }
+.win.dek #pfPanel .pf-portrait canvas { width: 240px !important; height: 240px !important; }
+.win.dek #pfPanel .pf-time li { grid-template-columns: 76px minmax(0, 1fr); gap: 14px; }
+.win.dek #pfPanel .pf-time::before { left: 37px; }
+.win.dek #pfPanel .pf-time li::before { left: 31px; }
+.win.dek #pfPanel .pf-disco { grid-auto-columns: 150px; }
+.win.dek #pfPanel .pf-quote { margin: 0 6px 40px; padding: 0; text-align: left; }
+.win.dek #pfPanel .pf-quote p { font-size: 23px; }
+.win.dek #pfPanel .pf-sign { margin-top: 10px; }
+.win.dek #pfPanel .pf-sign canvas { width: 160px !important; height: 160px !important; }
+
+/* ---------- sapa: sapaannya di lembar gelap, yang diputar dan antreannya di panel ---------- */
+.win.dek .dock {
+  inset: 0; width: auto; translate: none; border-radius: 0; background: none; box-shadow: none; overflow: visible; color: var(--t-ink); pointer-events: none; container-type: normal;
+  --dock: var(--t-panel); --dock-ink: var(--t-ink); --dock-2: var(--t-card); --dock-3: var(--t-btn); --dock-muted: var(--t-muted);
+}
+.win.dek[data-view="sapa"] .dock { display: block; }
+.win.dek .dock > * { pointer-events: auto; }
+.win.dek .tk-grip, .win.dek .tk-title, .win.dek #tkBack { display: none; }
+.win.dek .tk-card { position: absolute; container-type: size; padding: 0; border-radius: 34px; background: none; pointer-events: none; --tk-dim: color-mix(in srgb, var(--t-sheet-ink) 46%, var(--t-sheet)); --tk-blue: var(--t-sheet);
+  inset: calc(var(--dk-top) + var(--dk-papan) - 6px) calc(var(--dk-pad) + var(--dk-set) + var(--dk-gap) + 8px) calc(var(--dk-pad) + 8px + var(--dk-tepi) + var(--dk-bar) + 84px) calc(var(--dk-pad) + 8px); }
+.win.dek .tk-head { position: absolute; top: calc((var(--dk-papan) + var(--dk-top) - 6px) * -1); right: 8px; height: var(--dk-top); display: flex; pointer-events: auto; }
+.win.dek .tk-head-r { gap: 6px; }
+.win.dek .tk-head .tk-ic { width: 44px; height: 44px; background: var(--t-btn); color: var(--t-ink); box-shadow: inset 0 0 0 1px var(--t-line); }
+.win.dek .tk-head .tk-ic[aria-pressed="true"] { background: var(--t-ink); color: var(--t-panel); }
+.win.dek .tk-collapse, .win.dek .dock.collapsed .tk-collapse { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr; opacity: 1; overflow: hidden; }
+.win.dek .tk-collapse > div { display: flex; flex-direction: column; justify-content: center; gap: clamp(16px, 4cqh, 34px); padding: 0 5.2cqw; pointer-events: auto; }
+.win.dek .tk-greet { margin: 0; max-width: 22em; font-size: clamp(25px, min(4.7cqw, 11.4cqh), 62px); line-height: 1.24; font-weight: 500; letter-spacing: -.035em; color: var(--t-sheet-ink); text-wrap: pretty; }
+.win.dek .tk-greet button { color: inherit; }
+.win.dek .tk-greet button:hover { text-decoration-thickness: 2px; text-underline-offset: .12em; }
+.win.dek .tk-greet .ava-in { width: 1em; height: 1em; vertical-align: -.14em; margin: 0 .06em; }
+.win.dek .tk-greet .ava-in :is(img, canvas) { width: 100% !important; height: 100% !important; }
+.win.dek .tk-greet .ava-stack { vertical-align: -.12em; }
+.win.dek .tk-greet .ava-stack canvas { width: .92em !important; height: .92em !important; margin-right: -.26em; }
+.win.dek .tk-greet .ava-stack canvas:last-child { margin-right: .1em; }
+.win.dek .tk-greet .ico-bubble { zoom: 1.7; }
+.win.dek .tk-greet .ico-cal { zoom: 1.7; vertical-align: -3px; }
+.win.dek .tk-greet .ico-ab { zoom: 1.7; box-shadow: none; background: var(--t-sheet-ink); color: var(--t-sheet); vertical-align: 1px; }
+.win.dek .tk-greet .ico-bubble::before, .win.dek .tk-greet .ico-cal { background: #fff; }
+.win.dek .tk-meta { margin: 0; padding: 14px 0 0; border-top-color: var(--t-sheet-dim); color: color-mix(in srgb, var(--t-sheet-ink) 62%, var(--t-sheet)); font-size: 13.5px; gap: 4px 14px; }
+.win.dek .tk-meta .sep { background: var(--t-sheet-dim); }
+.win.dek .tk-chips { position: absolute; z-index: 2; left: calc(var(--dk-pad) + 8px); right: calc(var(--dk-pad) + var(--dk-set) + var(--dk-gap) + 8px); bottom: calc(var(--dk-pad) + 8px + var(--dk-tepi) + var(--dk-bar) + 16px); padding: 0 24px; gap: 8px; justify-content: safe center; }
+.win.dek .tk-chip { height: 52px; border-radius: 26px; padding: 0 20px 0 16px; background: color-mix(in srgb, var(--t-sheet-ink) 10%, var(--t-sheet)); color: var(--t-sheet-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t-sheet-ink) 18%, var(--t-sheet)); }
+.win.dek .tk-chip:hover { background: color-mix(in srgb, var(--t-sheet-ink) 18%, var(--t-sheet)); }
+.win.dek .tk-ask { position: absolute; left: calc(var(--dk-pad) + 8px + var(--dk-tepi)); right: calc(var(--dk-pad) + var(--dk-set) + var(--dk-gap) + 8px + var(--dk-tepi)); bottom: calc(var(--dk-pad) + 8px + var(--dk-tepi)); height: var(--dk-bar); margin: 0; padding: 0 18px 0 28px; gap: 16px; border-radius: 28px; background: var(--t-panel); color: var(--t-ink); box-shadow: 0 -14px 40px -10px rgb(0 0 0 / .5); }
+.win.dek .tk-ask input { color: var(--t-ink); font: 400 clamp(18px, 1.6vw, 23px) var(--f-read); }
+.win.dek .tk-ask input::placeholder { color: var(--t-muted); }
+.win.dek .tk-ask .ask-ic { width: 24px; height: 24px; }
+.win.dek .ask-send { width: 56px; height: 56px; background: var(--t-btn); color: var(--t-muted); }
+.win.dek .tk-ask:focus-within .ask-send { background: var(--t-ink); color: var(--t-panel); }
+.win.dek .tk-seg { position: absolute; top: 18px; right: calc(var(--dk-pad) + 18px); width: calc(var(--dk-set) - 36px); height: 48px; padding: 4px; border-radius: 24px; gap: 0; background: var(--t-btn); box-shadow: inset 0 0 0 1px var(--t-line); }
+.win.dek .tk-seg button { flex: 1; width: auto; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 7px; font: 500 13px var(--f-ui); }
+.win.dek .tk-seg button::after { content: attr(title); }
+.win.dek .tk-seg button[aria-pressed="true"] { color: var(--t-ink); }
+.win.dek .seg-thumb { left: 4px; top: 4px; width: calc((100% - 8px) / 3); height: 40px; border-radius: 20px; background: var(--t-card); box-shadow: 0 2px 8px -2px rgb(0 0 0 / .2), inset 0 0 0 1px var(--t-line); translate: calc(var(--x, 0) * 100%) 0; }
+.win.dek .tk-feed { position: absolute; top: 74px; right: var(--dk-pad); bottom: var(--dk-pad); width: var(--dk-set); padding: 12px 18px 26px; border-radius: 0 0 40px 40px; }
+.win.dek .tk-feed:not(.plain) { justify-content: center; -webkit-mask-image: none; mask-image: none; }
+.win.dek .dock :is(.np-card, .np-daily, .np-album, .np-stats div, .np-actions button, .kc-filters button, .fd-actions button) { box-shadow: inset 0 0 0 1px var(--t-line); }
+.win.dek .dock :is(.np-actions .np-go, .fd-actions .fd-go, .kc-filters [aria-checked="true"], .kc-filters .kc-sieve.on) { background: var(--t-ink); color: var(--t-panel); box-shadow: none; }
+.win.dek .dock .fd-quote { margin: 0; font-size: 22px; line-height: 1.5; color: var(--t-ink); }
+.win.dek .dock .fd-pre { display: none; }
+.win.dek .dock .fd-note { color: var(--t-muted); }
+.win.dek .dock .fd-note button, .win.dek .dock .tk-list mark { color: inherit; }
+.win.dek .dock .ring.none { color: var(--t-muted); }
+.win.dek .dock .kc-filters { flex-wrap: wrap; }
+.win.dek .dock .kc-filters .kc-sieve { margin-left: 0; }
+
+@media (max-width: 1340px) {
+  .win.dek .dk-bilah { gap: 14px; padding: 0 14px 0 20px; grid-template-columns: minmax(0, 27fr) minmax(0, 32fr) auto; }
+  .win.dek .dk-judul { font-size: 17px; }
+  .win.dek .dk-bilah .al-btn { width: 42px; height: 42px; }
+  .win.dek .dk-bilah .al-play { min-width: 0; height: 48px; padding: 0 20px; }
+  .win.dek .dk-bilah :is(.al-actions, .pf-actions) { gap: 6px; }
+  .win.dek .dk-rel { padding: 0 12px; gap: 8px; }
+  .win.dek .dk-rel small { display: none; }
+  .win.dek .pf-dek .pf-you { display: none; }
+  .win.dek .pf-dek .dk-bilah { grid-template-columns: minmax(0, 1fr) auto; }
+  .win.dek .dk-atas .kt-seg button { padding: 0 11px; font-size: 13px; }
+  .win.dek .tk-chip:nth-child(n+4) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .win.dek :is(.rk-it, .rk-badan, .rk-it .al-rec, .kr-s, .kr-s.lewat, .kr-m::after, .rl-gar i::before) { transition: none; }
+  .win.dek :is(.rk.masuk .rk-it, .kr.masuk .kr-s, .kr-cat > div, .pf-rec) { animation: none !important; }
+}
+.win.dek .pf-hero { animation: none; transform: none; }
+.win.dek .tk-greet :is(.ico-bubble, .ico-cal, .ico-ab) { margin-right: .16em; }
+.win.dek .tk-greet .ava-stack canvas:last-child { margin-right: .22em; }
+.win.dek :is(.dk-panel, .dock) .sg-t span i:not(.ix) { color: color-mix(in srgb, #FF5B6E 62%, var(--t-ink)); }
+.win.dek :is(.rk-it.on .al-rec, .kr-rec) { background: repeating-radial-gradient(circle, rgb(255 255 255 / .11) 0 .6px, transparent .9px 2.6px), conic-gradient(from 35deg, #17171A, #3A3A3F 22deg, #17171A 52deg, #17171A 180deg, #333338 205deg, #17171A 236deg); }
+.rec-terbang { position: fixed; z-index: 80; border-radius: 50%; display: grid; place-items: center; pointer-events: none; background: repeating-radial-gradient(circle, rgb(255 255 255 / .11) 0 .6px, transparent .9px 2.6px), conic-gradient(from 35deg, #17171A, #3A3A3F 22deg, #17171A 52deg, #17171A 180deg, #333338 205deg, #17171A 236deg); box-shadow: 0 30px 50px -18px rgb(0 0 0 / .6); }
+.rec-terbang i { width: 38%; height: 38%; border-radius: 50%; background: var(--lc); }
+.win.dek #pfPanel .pt-works button { text-align: left; }
+.win.dek .tk-greet .ico-ab { margin-right: 4px; }
+/* jendela pendek: isi lembar dirapatkan supaya tidak menabrak papan atau bilah bawah */
+@media (max-height: 780px) {
+  .win.dek .kr-cat .kt-ex { display: none; }
+  .win.dek .pf-stats { gap: 5px; }
+  .win.dek .pf-stats dd { font-size: 23px; }
+  .win.dek .pf-bab { gap: 3px; }
+  .win.dek .pf-bab button:nth-child(n) { height: 29px; padding: 0 12px; font-size: 12.5px; }
+  .win.dek .tk-card { bottom: calc(var(--dk-pad) + 8px + var(--dk-tepi) + var(--dk-bar) + 58px); }
+  .win.dek .tk-chips { bottom: calc(var(--dk-pad) + 8px + var(--dk-tepi) + var(--dk-bar) + 12px); }
+  .win.dek .tk-chip { height: 40px; border-radius: 20px; padding: 0 14px 0 10px; font-size: 11.5px; line-height: 1.2; }
+  .win.dek .tk-greet { max-width: none; font-size: clamp(20px, 14cqh, 40px); }
+  .win.dek .tk-greet :is(.ico-bubble, .ico-cal, .ico-ab) { zoom: 1.15; }
+  .win.dek .tk-meta { display: none; }
+}
