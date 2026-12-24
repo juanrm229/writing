@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quiet Margins, prototipe piringan</title>
+<meta name="claude:search" content="Prototipe beranda situs tulisan. Satu piringan hitam raksasa yang alurnya tersusun dari teks cerita; jarum dijatuhkan, lalu alurnya terurai lurus menjadi halaman yang bisa dibaca. Putar piringan untuk kalimat lain, pilih punggung sampul untuk berganti cerita. Beranda penulis, pemutar vinyl, WebGL.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@900&family=Geist:wght@400..600&family=Newsreader:ital,wght@0,400;0,500;1,400&display=swap">
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body data-layar="muat">
+<canvas id="panggung" aria-hidden="true"></canvas>
+<div id="lengan" aria-hidden="true"></div>
+
+<main id="beranda">
+  <header>
+    <a class="merek" href="https://quietmargins.site">Quiet Margins</a>
+    <nav aria-label="Utama">
+      <a href="#" aria-current="page">Putar</a>
+      <a href="https://quietmargins.site/#katalog">Rak</a>
+      <a href="https://quietmargins.site/#tentang">Juan</a>
+    </nav>
+    <div class="alat">
+      <button id="suara" type="button" aria-pressed="false">Suara</button>
+      <button id="tema" type="button" aria-pressed="false">Gelap</button>
+    </div>
+  </header>
+
+  <section class="petik" aria-label="Kalimat dari cerita ini">
+    <p id="kalimat"></p>
+  </section>
+
+  <section class="kendali" aria-label="Cerita yang terpasang">
+    <div class="cerita">
+      <h1 id="judul"></h1>
+      <p id="ket"></p>
+    </div>
+    <div class="aksi">
+      <button id="jatuh" type="button">Jatuhkan jarum</button>
+      <a id="dunia" hidden>Versi interaktif</a>
+    </div>
+    <div class="rak">
+      <div id="punggung" role="group" aria-label="Pilih cerita"></div>
+      <div class="kaki">
+        <label>Aku punya <select id="waktu"><option value="">waktu bebas</option><option value="3">3 menit</option><option value="6">6 menit</option><option value="12">12 menit</option><option value="20">20 menit</option><option value="50">satu jam</option><option value="240">semalaman</option></select></label>
+        <span class="panah"><button id="sebelum" type="button" aria-label="Cerita sebelumnya">←</button><button id="sesudah" type="button" aria-label="Cerita berikutnya">→</button></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="baca" tabindex="-1" inert>
+  <button id="angkat" type="button">Angkat jarum</button>
+  <article id="naskah"></article>
+</div>
+<p id="siar" class="sr" aria-live="polite"></p>
+<script src="piringan.js"></script>
+</body>
+</html>
