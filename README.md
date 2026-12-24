@@ -142,6 +142,14 @@ Situs ini bisa dipasang di layar utama ponsel atau komputer dan dibaca tanpa sin
 - **Nama aplikasi** mengikuti *Judul situs* di admin (sekarang **Quiet Margins**), baik nama lengkap maupun nama di bawah ikon. `manifest.webmanifest` diperbarui otomatis saat kamu menyimpan.
 - **Ikon**: selembar halaman gelap sendirian di langit malam situs. Ada garis margin biru tipis, tiga baris tulisan yang memudar lalu berhenti, dan satu cahaya kecil yang tertinggal di margin. Semua ukuran di `assets/icons/` (512, 192, 180 untuk iPhone, maskable untuk Android, favicon 64) dibuat ulang dengan `node tools/ikon.js`; ubah warna atau bentuknya di skrip itu.
 
+## Prototipe: Rakit (prototipe/rakit/)
+
+Percobaan website personal, terpisah dari situs utama dan `noindex`. Pengunjung menaruh papan **Karya**, **Waktu**, dan **Buangan** di rakit, lalu layarnya naik. Tiap pasangan papan punya isi sendiri, jadi ada tujuh rakitan, dan masing-masing punya alamat (misalnya `prototipe/rakit/#karya-waktu`).
+
+- `isi.js`: teks dan angka tiap rakitan. Angkanya dihitung dari riwayat repo, 2 November sampai 24 Desember 2026.
+- `rakit.js`: gerak, bunyi (Web Audio), dan gambar (three.js r160, disertakan sebagai `three.min.js`).
+- Papan adalah tombol HTML biasa, jadi bisa diseret, diketuk, atau dipasang dengan papan ketik. Gerak dikurangi dan peramban tanpa WebGL tetap bisa memakainya.
+
 ## Menjalankan di komputer
 
 ```bash

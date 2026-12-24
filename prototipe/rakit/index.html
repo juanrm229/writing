@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Rakit</title>
+<meta name="claude:search" content="Prototipe website personal berbentuk rakit di sungai cokelat. Pengunjung menaruh papan Karya, Waktu, dan Buangan di rakit, lalu layar dari terpal naik dan isinya berubah menurut pasangan papan. Portfolio interaktif, modular, 3D, raft and sail.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#7a5a34">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Familjen+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="rakit.css">
+</head>
+<body>
+<canvas id="sungai" aria-hidden="true"></canvas>
+
+<header id="awal">
+  <h1>Rakit dulu, baru ada layar.</h1>
+  <p>Aku Juan, menulis dari Balikpapan. Taruh satu papan di rakit dan layarnya naik. Taruh dua, isinya berubah.</p>
+</header>
+
+<main id="layar" aria-live="polite" hidden></main>
+
+<div id="papan" role="group" aria-label="Papan rakit">
+  <button type="button" id="p-karya" aria-pressed="false">Karya</button>
+  <button type="button" id="p-waktu" aria-pressed="false">Waktu</button>
+  <button type="button" id="p-buangan" aria-pressed="false">Buangan</button>
+</div>
+
+<footer id="tepi">
+  <button type="button" id="semua">Pasang semua</button>
+  <button type="button" id="bunyi" aria-pressed="true">Bunyi nyala</button>
+</footer>
+
+<script src="three.min.js"></script>
+<script src="isi.js"></script>
+<script src="rakit.js"></script>
+</body>
+</html>
