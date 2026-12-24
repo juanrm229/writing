@@ -9,6 +9,9 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobileMQ = matchMedia('(max-width: 860px)');
   const isMobile = () => mobileMQ.matches;
+  // layar lebar: tumpukan, pemutar, dan panel menit luang menjadi satu alat (lihat bagian DEK di style.css)
+  const dekMQ = matchMedia('(min-width: 1160px) and (min-height: 640px)');
+  const isDek = () => dekMQ.matches;
   const qs = new URLSearchParams(location.search);
 
   const store = {
@@ -187,6 +190,7 @@
   $('.tk-title').textContent = SITE.handle;
   { const [h1, ...rest] = SITE.handle.split('/'); $('#tbBrand').innerHTML = esc(h1) + (rest.length ? `<em>/${esc(rest.join('/'))}</em>` : ''); }
   const win = $('#win');
+  win.classList.toggle('dek', isDek());
   if (!SITE.features.dock) $('.pill [data-go="sapa"]').hidden = true;
   if (SITE.email) { $('#chipMail').hidden = false; $('#mailName').textContent = t('ke ', 'to ') + SITE.author; }
 
@@ -383,13 +387,17 @@
   function enterView() {
     const el = $('.view-' + win.dataset.view) || (win.dataset.view === 'sapa' ? $('#dock') : null);
     if (!el || !el.animate || reduced || !booted) return;
-    el.getAnimations().forEach(a => a.id === 'enter' && a.cancel());
-    el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)', id: 'enter' });
+    // di dek, tumpukan dan pemutar adalah satu alat: keduanya masuk bersama
+    (onDeck() ? [$('#vPutar'), $('#vPilih')] : [el]).forEach(x => {
+      x.getAnimations().forEach(a => a.id === 'enter' && a.cancel());
+      x.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)', id: 'enter' });
+    });
   }
   function vt(update) {
     morphFrom = null;
-    const was = win.dataset.view;
+    const was = win.dataset.view, wasDeck = onDeck();
     update();
+    if (wasDeck && onDeck()) return;
     // tulisan lain di pembaca yang sama juga diberi animasi masuk; tampilan yang sama selain itu tidak
     if (win.dataset.view !== was || win.dataset.view === 'baca') enterView();
   }
@@ -399,6 +407,9 @@
      ====================================================================== */
   const VIEWS = ['putar', 'pilih', 'album', 'katalog', 'tentang', 'sapa'];
   let view = 'putar', prevView = 'putar';
+  const onDeck = () => isDek() && (view === 'putar' || view === 'pilih');
+  // pemilih piringan sedang terlihat: di tampilannya sendiri, atau sebagai bagian dari dek
+  const atPicker = () => view === 'pilih' || onDeck();
 
   function setView(v) {
     if (view !== 'baca') prevView = view;
@@ -414,7 +425,7 @@
     const btns = $$('.pill [data-go]');
     let idx = -1;
     btns.forEach((b, i) => {
-      const on = b.dataset.go === view;
+      const on = b.dataset.go === (onDeck() ? 'putar' : view);
       b.setAttribute('aria-current', String(on));
       if (on) idx = i;
     });
@@ -1719,14 +1730,14 @@
     { label: t('Balik ke ', 'Flip to ') + sideWord(current && nextSide(current)), hint: (current && nextSide(current))?.title || '', run: () => $('#rdFlip').click(), show: view === 'baca' && !!current && !current.A.CH && !!nextSide(current) },
     { label: t('Bab berikutnya', 'Next chapter'), hint: (current && nextChapter(current))?.title || '', run: () => openDoc(nextChapter(current)), show: view === 'baca' && !!current && !!nextChapter(current) },
     { label: PV.autoplay === false ? 'Nyalakan putar terus' : 'Matikan putar terus', hint: 'sisi berikutnya menyusul otomatis', run: () => { PV.autoplay = PV.autoplay === false; savePv(); toast(PV.autoplay ? 'Putar terus menyala.' : 'Putar terus dimatikan.'); } },
-    { label: 'Tambah ke antrean', hint: (view === 'pilih' ? pkDoc() : current)?.title, run: () => enqueue([view === 'pilih' ? pkDoc() : current]), show: (view === 'baca' && !!current) || (view === 'pilih' && !!pkDoc()) },
+    { label: 'Tambah ke antrean', hint: (atPicker() ? pkDoc() : current)?.title, run: () => enqueue([atPicker() ? pkDoc() : current]), show: (view === 'baca' && !!current) || (atPicker() && !!pkDoc()) },
     { label: 'Bagikan antrean sebagai racikan', hint: countOf(QUEUE.length, 'sisi', 'side', 'sides'), run: () => openMix(QUEUE.slice()), show: QUEUE.length > 0 },
     { label: 'Lihat antrean', hint: QUEUE.length + t(' menunggu', ' waiting'), run: () => { feedMode = 'now'; go('sapa'); }, show: QUEUE.length > 0 },
     { label: Sleep.mode ? 'Matikan pengatur waktu tidur' : 'Pengatur waktu tidur: 30 menit', hint: Sleep.mode ? sleepLabel() : 'pembacaan berhenti sendiri', run: () => setSleep(Sleep.mode ? 'off' : 30), show: view === 'baca' },
     { label: 'Berhenti di akhir sisi ini', hint: 'pengatur waktu tidur', run: () => setSleep('side'), show: view === 'baca' && Sleep.mode !== 'side' },
     { label: 'Mulai radio dari tulisan ini', hint: current?.A.title, run: () => startRadio(current.A.slug), show: view === 'baca' && !!current },
     { label: 'Hentikan radio', hint: RADIO ? bySlug(RADIO.seed)?.title : '', run: stopRadio, show: !!RADIO },
-    { label: 'Catatan sampul', hint: (view === 'pilih' ? bySlug(PK.slug) : current)?.title, run: () => openLiner(view === 'pilih' ? (pkDoc() || bySlug(PK.slug)) : current), show: (view === 'baca' && !!current) || view === 'pilih' },
+    { label: 'Catatan sampul', hint: (atPicker() ? bySlug(PK.slug) : current)?.title, run: () => openLiner(atPicker() ? (pkDoc() || bySlug(PK.slug)) : current), show: (view === 'baca' && !!current) || view === 'pilih' },
     { label: 'Mode lirik', hint: 'dibacakan, kalimat demi kalimat', run: () => Lyr.show(), show: view === 'baca' && !!current },
     { label: Amb.kind === 'naskah' ? t('Matikan lagu naskah', 'Turn off the text’s song') : t('Putar lagu dari naskah ini', 'Play this text’s own song'), hint: view === 'baca' && current && Naskah.ok ? Naskah.label(current) : '', run: () => Amb.set(Amb.kind === 'naskah' ? 'hening' : 'naskah'), show: view === 'baca' && !!current && Naskah.ok && !!SITE.features.ambience },
     { label: 'Saksikan tulisan ini ditulis', hint: current?.title, run: startReplay, show: view === 'baca' && !!SITE.features.replay },
@@ -1812,7 +1823,7 @@
       if (e.key.toLowerCase() === 'l') (Lyr.open ? Lyr.hide() : Lyr.show());
       if (e.key === ' ' && Lyr.open) { e.preventDefault(); speaking ? pauseSpeech() : resumeSpeech(); }
     }
-    if (view === 'pilih' && palette.hidden) {
+    if (atPicker() && palette.hidden) {
       if (e.key.toLowerCase() === 'b') cycleSide(1);
       if (e.key === 'Enter' && !e.target.closest('button, [role="slider"]')) $('#pkGo').click();
     }
@@ -2497,17 +2508,47 @@
     discs.forEach((el, slug) => { if (!crateOrder.some(w => w.slug === slug)) { el.dataset.hide = 'true'; el.classList.remove('top'); el.style.setProperty('--i', 6); el.style.zIndex = 0; el.tabIndex = -1; } });
     crateOrder.forEach((w, i) => {
       const el = discs.get(w.slug);
-      el.style.setProperty('--i', i);
+      const dek = isDek();
+      // di dek piringan teratas adalah yang ada di pemutar, jadi yang bisa dipilih adalah yang berjajar di belakangnya
+      el.style.setProperty('--i', dek ? Math.min(i, 5) : i);
       el.style.zIndex = 60 - i;
       el.classList.toggle('top', i === 0);
-      el.dataset.hide = String(i > 3);
-      el.tabIndex = i === 0 ? 0 : -1;
+      el.dataset.hide = String(i > (dek ? 4 : 3));
+      el.tabIndex = (dek ? i > 0 && i < 5 : i === 0) ? 0 : -1;
+      el.title = dek && i ? w.title : '';
     });
     renderMatch();
+    syncDeck();
   }
-  function rerank() { crateOrder = rankWorks(); layoutCrate(); }
+  function rerank(tetap) {
+    crateOrder = rankWorks();
+    // selesai membaca atau mengukur ulang layar tidak boleh menukar piringan yang sedang ada di pemutar
+    if ((tetap || view === 'baca') && isDek() && PK.slug) toTop(PK.slug);
+    layoutCrate();
+  }
+  const toTop = slug => { const w = bySlug(slug); if (w) crateOrder = [w, ...crateOrder.filter(x => x !== w)]; };
+  // piringan teratas pindah ke pemutar. Yang terlihat bergerak adalah piringan di tumpukan itu sendiri;
+  // piringan di pemutar baru muncul, tepat di tempat yang sama, setelah ia mendarat.
+  let landT;
+  function syncDeck() {
+    if (!isDek() || !crateOrder.length || PK.slug === crateOrder[0].slug) return;
+    const first = !PK.slug;
+    const old = discs.get(PK.slug);
+    PK.slug = crateOrder[0].slug; PK.side = 'a'; PK.ch = 1;
+    selectPk(PK.slug, false);
+    requestAnimationFrame(() => setFace(pkIndex(), false));
+    if (first || !booted) return;
+    if (onDeck()) { if (!location.hash.startsWith('#pilih-' + PK.slug)) history.replaceState(null, '', pkHash()); document.title = `${crateOrder[0].title} · ${SITE.title}`; }
+    if (reduced) return;
+    // piringan lama berangkat dari pemutar, jadi ia harus terlihat lagi di sana lebih dulu
+    crate.classList.add('travel'); pkDisc.classList.add('travel');
+    if (old) old.style.zIndex = Math.max(1, +old.style.zIndex - 1);
+    clearTimeout(landT);
+    landT = setTimeout(() => { crate.classList.remove('travel'); pkDisc.classList.remove('travel'); }, 860);
+  }
   function renderMatch() {
     const w = crateOrder[0]; if (!w) return;
+    Papan.piringan(w);
     const fits = w.minutes <= PV.min;
     $('#tsMatchH').textContent = fits ? t(`Cocok untuk ${PV.min} menit`, `Fits ${PV.min} minutes`) : t(`Paling dekat dengan ${PV.min} menit`, `Closest to ${PV.min} minutes`);
     const row = $('#tsMatch');
@@ -2522,7 +2563,7 @@
   }
   function nextDisc(dir = 1) {
     if (crateOrder.length < 2) return;
-    if (dir > 0) {
+    if (dir > 0 && !isDek()) {
       const top = discs.get(crateOrder[0].slug);
       if (!reduced) {
         top.classList.add('fly');
@@ -2530,14 +2571,38 @@
         return;
       }
       crateOrder.push(crateOrder.shift());
-    } else crateOrder.unshift(crateOrder.pop());
+    } else if (dir > 0) crateOrder.push(crateOrder.shift());
+    else crateOrder.unshift(crateOrder.pop());
     layoutCrate();
+  }
+  // piringan yang dipilih mengecil ke pojok kartu baca, tempat benangnya akan dirajut ulang selama dibaca
+  function keRajutan(el) {
+    if (reduced || !el || !el.animate) return;
+    const a = el.getBoundingClientRect(); if (!a.width) return;
+    const g = el.cloneNode(true), from = $$('canvas', el);
+    $$('canvas', g).forEach((c, i) => { if (from[i].width && from[i].height) c.getContext('2d').drawImage(from[i], 0, 0); });
+    g.className += ' disc-terbang'; g.removeAttribute('id'); g.setAttribute('aria-hidden', 'true'); g.tabIndex = -1;
+    g.style.cssText += `;--d:${a.width}px;left:${a.left}px;top:${a.top}px;z-index:90`;
+    document.body.append(g);
+    const batas = performance.now() + 700;
+    const cari = () => {
+      const b = view === 'baca' && $('#weaveCanvas').getBoundingClientRect();
+      if (!b || !b.width) { if (performance.now() > batas) g.remove(); else requestAnimationFrame(cari); return; }
+      const k = b.width / a.width, dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height / 2 - a.top - a.height / 2;
+      g.animate([
+        { transform: 'none', opacity: 1 },
+        { transform: `translate(${dx * .72}px, ${dy * .5 - 30}px) scale(${(1 + k * 2) / 3}) rotate(120deg)`, opacity: 1, offset: .55 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${k}) rotate(300deg)`, opacity: 0 }
+      ], { duration: 760, easing: 'cubic-bezier(.45, .05, .2, 1)' }).finished.catch(() => {}).then(() => g.remove());
+    };
+    requestAnimationFrame(cari);
   }
   function playTop() {
     const w = crateOrder[0]; if (!w) return;
     if (typeof setSheetOpen === 'function') setSheetOpen(false);
     if (SITE.features.ambience && PV.amb !== 'hening') Amb.set(PV.amb);
     crate.classList.add('playing');
+    if (!(exOf(w) && wantsIx(w.slug))) keRajutan(discs.get(w.slug));
     openWork(w.slug, $('.disc-spin', discs.get(w.slug)));
     setTimeout(() => crate.classList.remove('playing'), 900);
   }
@@ -2558,13 +2623,15 @@
     if (Math.abs(dy) > 40) { crate._swiped = true; nextDisc(dy < 0 ? 1 : -1); setTimeout(() => { crate._swiped = false; }, 50); }
   });
   let wheelLock = 0;
-  crate.addEventListener('wheel', e => {
+  const rollCrate = e => {
     if (Math.abs(e.deltaY) < 12 || performance.now() < wheelLock) return;
-    e.preventDefault(); wheelLock = performance.now() + 480;
+    e.preventDefault(); wheelLock = performance.now() + (isDek() ? 620 : 480);
     nextDisc(e.deltaY > 0 ? 1 : -1);
-  }, { passive: false });
+  };
+  crate.addEventListener('wheel', rollCrate, { passive: false });
+  $('#pkDisc').addEventListener('wheel', e => { if (isDek()) rollCrate(e); }, { passive: false });
   crate.addEventListener('keydown', e => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); nextDisc(e.key === 'ArrowDown' ? 1 : -1); requestAnimationFrame(() => discs.get(crateOrder[0].slug).focus()); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); nextDisc(e.key === 'ArrowDown' ? 1 : -1); requestAnimationFrame(() => discs.get(crateOrder[isDek() ? 1 : 0].slug).focus()); }
   });
   $('#crateShuffle').addEventListener('click', () => {
     crateOrder = [...WORKS].sort(() => Math.random() - .5);
@@ -2595,6 +2662,144 @@
   $('#thTitle').innerHTML = `<span>${esc(hName)}</span>${hRest.length ? `<span>${esc(hRest.join('/'))}</span>` : ''}`;
   $('#thTitle').setAttribute('aria-label', SITE.title);
 
+  /* ======================================================================
+     PAPAN TITIK: judul di lembar gelap adalah papan titik balik (flip-dot).
+     Huruf Doto tersusun dari modul 0,1em, jadi tiap titiknya bisa dibaca dari hurufnya sendiri.
+     Papan menyebut piringan yang dipilih, lalu kembali ke nama situs; kalau lama didiamkan,
+     ia menggumamkan kalimat pertama piringan yang ada di atas. Tanpa Doto, judul biasa tetap tampil.
+     ====================================================================== */
+  const Papan = (() => {
+    const host = $('#thTitle'), cv = document.createElement('canvas'), cx = cv.getContext('2d');
+    const nama = [hName, hRest.join('/')].filter(Boolean).join(' ');
+    const FLIP = 230, glyph = {};
+    let siap = false, W = 0, H = 0, P = 0, dpr = 1, kini = [], lama = [], mulai = [], sentuh = [], warna = [], raf = 0, tema = {}, urut = 0, tm = [], terakhir = null, tint = '';
+    cv.setAttribute('aria-hidden', 'true');
+    const kaca = document.createElement('canvas'); kaca.width = 80; kaca.height = 130;
+    const kx = kaca.getContext('2d', { willReadFrequently: true });
+    // satu huruf menjadi 5 kolom × 9 baris (satu baris aksen di atas, satu baris ekor di bawah)
+    function huruf(ch) {
+      if (glyph[ch]) return glyph[ch];
+      kx.clearRect(0, 0, 80, 130); kx.font = '900 100px "Doto"'; kx.fillStyle = '#000'; kx.fillText(ch, 0, 100);
+      const d = kx.getImageData(0, 0, 80, 130).data, g = [];
+      for (let r = 0; r < 9; r++) for (let c = 0; c < 5; c++) if (d[((24 + r * 10) * 80 + 5 + c * 10) * 4 + 3] > 110) g.push([c, r]);
+      return (glyph[ch] = g);
+    }
+    const muat = () => Math.floor((W + 1) / 6);
+    const baris = () => (isDek() ? 1 : 2);
+    // kalimat menjadi halaman-halaman yang muat di papan
+    function halaman(teks) {
+      const n = muat(), out = []; let ln = '';
+      teks.toUpperCase().replace(/\s+/g, ' ').trim().split(' ').forEach(k => {
+        while (k.length > n) { if (ln) { out.push(ln); ln = ''; } out.push(k.slice(0, n - 1) + '-'); k = k.slice(n - 1); }
+        if (!ln) ln = k; else if ((ln + ' ' + k).length <= n) ln += ' ' + k; else { out.push(ln); ln = k; }
+      });
+      if (ln) out.push(ln);
+      const hal = []; for (let i = 0; i < out.length; i += baris()) hal.push(out.slice(i, i + baris()));
+      return hal;
+    }
+    const judul = () => halaman(nama)[0];
+    function pola(ls) {
+      const t = new Uint8Array(W * H), y0 = Math.round((H - (ls.length * 9)) / 2);
+      ls.forEach((l, i) => {
+        const x0 = Math.round((W - (l.length * 6 - 1)) / 2);
+        [...l].forEach((ch, k) => ch !== ' ' && huruf(ch).forEach(([c, r]) => { const x = x0 + k * 6 + c, y = y0 + i * 9 + r; if (x >= 0 && x < W && y >= 0 && y < H) t[y * W + x] = 1; }));
+      });
+      return t;
+    }
+    function balik(i, v, tunda, w) { if (kini[i] === v && !w) return; lama[i] = kini[i]; kini[i] = v; mulai[i] = performance.now() + tunda; warna[i] = w || ''; }
+    // titik-titik membalik seperti riak dari satu titik asal
+    function tulis(ls, ox = .5, w = '') {
+      if (!siap || !W) return;
+      const t = pola(ls); sentuh.fill(0);
+      if (reduced) { kini = [...t]; lama = [...t]; mulai = kini.map(() => 0); warna = kini.map(() => ''); gambar(); return; }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) balik(y * W + x, t[y * W + x], Math.hypot((x - ox * W), (y - H / 2) * 1.6) * (isDek() ? 7 : 9) + Math.random() * 50, t[y * W + x] ? w : '');
+      jalan();
+    }
+    function gambar() {
+      const now = performance.now(), s = P * .8, o = P * .1; let hidup = false;
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W * P, H * P);
+      for (let i = 0; i < W * H; i++) {
+        const p = (now - mulai[i]) / FLIP, x = (i % W) * P + o, y = (i / W | 0) * P + o;
+        if (sentuh[i] && now > sentuh[i]) { sentuh[i] = 0; balik(i, kini[i] ? 0 : 1, 0); hidup = true; }
+        if (sentuh[i]) hidup = true;
+        const v = p < .5 ? lama[i] : kini[i], k = p <= 0 || p >= 1 ? 1 : Math.max(.12, Math.abs(Math.cos(Math.PI * p)));
+        if (p < 1) hidup = true;
+        // warna benang singgah sebentar di titik yang baru menyala, lalu kembali netral
+        const sisa = warna[i] && v && p >= .5 ? 1 - (now - mulai[i] - FLIP) / 900 : 0;
+        if (sisa > 0) hidup = true;
+        cx.globalAlpha = v ? 1 : tema.redup; cx.fillStyle = tema.tinta;
+        cx.fillRect(x, y + s * (1 - k) / 2, s, s * k);
+        if (sisa > 0) { cx.globalAlpha = Math.min(1, sisa); cx.fillStyle = warna[i]; cx.fillRect(x, y + s * (1 - k) / 2, s, s * k); }
+      }
+      cx.globalAlpha = 1;
+      return hidup;
+    }
+    function jalan() { if (raf) return; const f = () => { raf = 0; if (gambar()) raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f); }
+    const terlihat = () => siap && W && !document.hidden && host.offsetParent;
+    const batal = () => { tm.forEach(clearTimeout); tm = []; urut++; };
+    function nanti(f, ms) { tm.push(setTimeout(f, ms)); }
+    function pulang() { batal(); tulis(judul()); diam(); }
+    // satu halaman demi satu halaman, lalu kembali ke nama situs
+    function ucap(teks, w, tahan) {
+      batal();
+      const hal = halaman(teks); let jeda = 0;
+      hal.forEach((h, i) => { nanti(() => tulis(h, .5, i ? '' : w), jeda); jeda += tahan(h, i === hal.length - 1); });
+      nanti(pulang, jeda);
+    }
+    function diam() {
+      if (reduced) return;
+      nanti(() => {
+        if (!terlihat() || document.querySelector('.turn-setup.open')) { diam(); return; }
+        const w = bySlug(terakhir); if (!w || !w.line) { diam(); return; }
+        const kata = plain(w.line).split(/\s+/), potong = kata.length > 16 ? kata.slice(0, 16).join(' ') + '…' : kata.join(' ');
+        ucap(potong, '', h => 520 + h.join('').length * 62);
+      }, 11000);
+    }
+    function piringan(w) {
+      if (terakhir === w.slug) return;
+      const pertama = !terakhir; terakhir = w.slug;
+      if (pertama || !booted || !terlihat()) return;
+      ucap(w.title, catOf(w.cat).ink, (h, akhir) => (akhir ? 4200 : 1500));
+    }
+    function ukur() {
+      if (!siap) return;
+      const cs = getComputedStyle(host), lebar = host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (lebar < 60) return;
+      tema = { tinta: cs.color, redup: isDark() ? .1 : .085 };
+      const nW = isDek() ? Math.max(81, Math.min(110, Math.floor(lebar / 8))) : 0;
+      P = isDek() ? lebar / nW : parseFloat(cs.fontSize) / 10;
+      const w = nW || Math.floor(lebar / P), h = isDek() ? 9 : 18;
+      dpr = Math.min(3, devicePixelRatio || 1);
+      cv.width = Math.round(w * P * dpr); cv.height = Math.round(h * P * dpr);
+      cv.style.width = w * P + 'px'; cv.style.height = h * P + 'px';
+      if (w !== W || h !== H) {
+        W = w; H = h; const n = W * H;
+        kini = Array(n).fill(0); lama = Array(n).fill(0); mulai = Array(n).fill(-1e6); sentuh = Array(n).fill(0); warna = Array(n).fill('');
+        batal(); tulis(judul()); diam();
+      } else gambar();
+    }
+    // jari atau kursor yang lewat membalik titik di bawahnya; titik itu kembali sendiri
+    function sapu(e) {
+      if (!siap || reduced) return;
+      const r = cv.getBoundingClientRect(), gx = (e.clientX - r.left) / r.width * W, gy = (e.clientY - r.top) / r.height * H, now = performance.now(), R = isDek() ? 2.1 : 1.8;
+      for (let y = Math.max(0, gy - R | 0); y < Math.min(H, gy + R + 1); y++) for (let x = Math.max(0, gx - R | 0); x < Math.min(W, gx + R + 1); x++) {
+        const i = y * W + x;
+        if (Math.hypot(x + .5 - gx, y + .5 - gy) > R || sentuh[i] || now - mulai[i] < FLIP) continue;
+        balik(i, kini[i] ? 0 : 1, 0, tint); sentuh[i] = now + 480 + Math.random() * 420;
+      }
+      jalan();
+    }
+    host.addEventListener('pointermove', e => { const w = bySlug(terakhir); tint = w ? catOf(w.cat).ink : ''; sapu(e); });
+    host.addEventListener('pointerdown', sapu);
+    document.addEventListener('jm:theme', () => requestAnimationFrame(ukur));
+    let ut; addEventListener('resize', () => { clearTimeout(ut); ut = setTimeout(ukur, 160); });
+    (document.fonts?.load ? document.fonts.load('900 100px "Doto"', 'QUIETMARGNS') : Promise.resolve([])).then(f => {
+      if (!f.length) return;
+      siap = true; host.append(cv); host.classList.add('titik'); ukur();
+    }).catch(() => { /* tanpa huruf titik, judul biasa tetap tampil */ });
+    return { piringan, ukur };
+  })();
+
   /* ---------- roda menit luang ---------- */
   const MINS = Array.from({ length: 20 }, (_, i) => i + 1);
   const track = $('#wheelTrack'), wheelEl = $('#minWheel');
@@ -2607,7 +2812,7 @@
     [...track.children].forEach((s, i) => s.classList.toggle('on', i === PV.min - 1));
     wheelEl.setAttribute('aria-valuenow', PV.min);
     wheelEl.setAttribute('aria-valuetext', PV.min + t(' menit', ' minutes'));
-    savePv(); rerank();
+    savePv(); rerank(!animate);
   }
   let wy = null, wBase = 0;
   wheelEl.addEventListener('pointerdown', e => { wy = e.clientY; wBase = -(PV.min - 1) * itemH(); wheelEl.setPointerCapture(e.pointerId); track.style.transition = 'none'; });
@@ -2752,6 +2957,11 @@
   function openPicker(slug, side = 'a', ch = 1) { location.hash = 'pilih-' + slug + pkSuffix(side, ch); }
   function showPicker(slug, side = 'a', ch = 1) {
     setView('pilih');
+    if (isDek() && crateOrder[0]?.slug !== slug) {
+      // alamat #pilih-… membawa piringannya ke pemutar
+      toTop(slug);
+      if (booted) layoutCrate(); else { PK.slug = null; layoutCrate(); }
+    }
     // piringan kecil di carousel digambar sesudah animasi masuk, sedikit demi sedikit, supaya pemilih langsung tampil
     if (!pkPainted) {
       pkPainted = true;
@@ -2931,7 +3141,7 @@
   let flipTok = 0;
   async function flipDisc(i, dir) {
     const el = $('.pk-flip', pkDisc), tok = ++flipTok;
-    if (!el || reduced || !el.animate || view !== 'pilih') { showFace(i); return; }
+    if (!el || reduced || !el.animate || !atPicker()) { showFace(i); return; }
     pkDisc.classList.add('flipping');
     el.getAnimations().forEach(a => a.cancel());
     await el.animate([{ transform: 'perspective(1400px) rotateY(0)' }, { transform: `perspective(1400px) rotateY(${dir * 90}deg) scale(.94)` }], { duration: 200, easing: 'cubic-bezier(.55, 0, .9, .45)' }).finished.catch(() => {});
@@ -2952,7 +3162,7 @@
     if (btn) $('.pk-dot').style.setProperty('--x', (btn.offsetLeft + btn.offsetWidth / 2) + 'px');
     btn?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
     syncChNav(w);
-    if (fromUser && changed) { renderSide(); if (view === 'pilih') history.replaceState(null, '', pkHash()); }
+    if (fromUser && changed) { renderSide(); if (atPicker()) history.replaceState(null, '', pkHash()); }
   }
   // balik ke sisi berikutnya, memutar: A → B → C → A (novel: bab berikutnya, berhenti di ujung)
   function cycleSide(dir = 1) {
@@ -3040,6 +3250,7 @@
   $('#pkGo').addEventListener('click', () => {
     const d = pkDoc(); if (!d) return;
     pendingStart = PK.frac; pendingListen = PV.listen;
+    const buka = () => { if (!(exOf(d.A) && wantsIx(d.slug))) keRajutan($('.disc', pkFace())); openDoc(d, $('.disc-spin', pkFace())); };
     if (SITE.features.ambience && PV.amb !== 'hening' && !pendingListen) Amb.set(PV.amb);
     // jarum turun ke piringan, piringan berputar kencang, baru tulisannya dibuka
     if (reduced) { openDoc(d, $('.disc-spin', pkFace())); return; }
@@ -3047,7 +3258,7 @@
     $('#pkGo').disabled = true;
     setTimeout(() => {
       pkDisc.classList.remove('needle'); $('#pkGo').disabled = false;
-      openDoc(d, $('.disc-spin', pkFace()));
+      buka();
     }, 620);
   });
 
@@ -3659,15 +3870,15 @@
   function ktMap(list) {
     if (!list.length) return ktShelf(list);
     const order = [...WORKS].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), n = order.length;
-    const W0 = Math.max(640, n * 46 + 90), H0 = 400, P0 = { l: 56, r: 40, t: 110, b: 46 }, mx = Math.max(...WORKS.map(w => w.minutes));
+    const W0 = Math.max(640, n * 46 + 160), H0 = 466, P0 = { l: 56, r: 104, t: 172, b: 46 }, mx = Math.max(...WORKS.map(w => w.minutes));
     const X = w => P0.l + (order.indexOf(w) + .5) / n * (W0 - P0.l - P0.r), Y = m => H0 - P0.b - Math.sqrt(m / mx) * (H0 - P0.t - P0.b);
     const ticks = [1, 5, 15, 30, 60].filter(m => m <= mx * 1.05);
     const months = []; order.forEach((w, i) => { const m = w.date.slice(0, 7); if (!months.length || months[months.length - 1].m !== m) months.push({ m, i }); });
     return `<p class="kt-hint">${t('Dari kiri ke kanan: urutan terbit. Ke atas: makin lama dibaca. Besar lingkaran: banyaknya sisi atau bab.', 'Left to right: order of publication. Up: longer to read. Circle size: how many sides or chapters.')}</p>
       <div class="kt-plot"><svg viewBox="0 0 ${W0} ${H0}" width="${W0}" height="${H0}" role="group" aria-label="${t('Peta karya', 'Map of works')}">
       ${ticks.map(m => `<line class="gl" x1="${P0.l}" x2="${W0 - P0.r}" y1="${Y(m).toFixed(1)}" y2="${Y(m).toFixed(1)}"/><text class="ax" x="${P0.l - 10}" y="${Y(m).toFixed(1)}" dy=".35em" text-anchor="end">${m}′</text>`).join('')}
-      ${months.map(({ m, i }) => { const x = P0.l + i / n * (W0 - P0.l - P0.r); return `<line class="ml" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${P0.t - 10}" y2="${H0 - P0.b + 6}"/><text class="ax mo" x="${(x + 6).toFixed(1)}" y="${H0 - 18}">${fmt(m + '-01', { month: 'long' })}</text>`; }).join('')}
-      ${order.filter(w => list.includes(w)).map((w, i) => { const x = X(w), y = Y(w.minutes), r = 7 + Math.sqrt(wParts(w)) * 4, lab = w.title.length > 24 ? w.title.slice(0, 23) + '…' : w.title; return `<g class="kt-pt${wDone(w) ? ' done' : ''}" data-kt-play="${esc(w.key)}" tabindex="0" role="button" aria-label="${esc(w.title)}, ${w.minutes} ${t('menit', 'min')}" style="--lc:${catOf(w.cat).ink};--k:${i}"><line class="stem" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + r).toFixed(1)}" y2="${H0 - P0.b}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/>${w.experience ? `<circle class="ixr" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r + 4).toFixed(1)}"/>` : ''}<text transform="translate(${(x + 4).toFixed(1)} ${(y - r - 8).toFixed(1)}) rotate(-38)">${esc(lab)}</text></g>`; }).join('')}
+      ${months.map(({ m, i }) => { const x = P0.l + i / n * (W0 - P0.l - P0.r); return `<line class="ml" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${P0.t - 6}" y2="${H0 - P0.b + 6}"/><text class="ax mo" x="${(x + 6).toFixed(1)}" y="${H0 - 18}">${fmt(m + '-01', { month: 'long' })}</text>`; }).join('')}
+      ${order.filter(w => list.includes(w)).map((w, i) => { const x = X(w), y = Y(w.minutes), r = 7 + Math.sqrt(wParts(w)) * 4, lab = w.title.length > 24 ? w.title.slice(0, 23) + '…' : w.title; return `<g class="kt-pt${wDone(w) ? ' done' : ''}" data-kt-play="${esc(w.key)}" tabindex="0" role="button" aria-label="${esc(w.title)}, ${w.minutes} ${t('menit', 'min')}" style="--lc:${catOf(w.cat).ink};--k:${i}"><line class="stem" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y + r).toFixed(1)}" y2="${H0 - P0.b}"/><line class="tali" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${P0.t - 22}" y2="${(y - r - 6).toFixed(1)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/>${w.experience ? `<circle class="ixr" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r + 4).toFixed(1)}"/>` : ''}<text transform="translate(${(x + 3).toFixed(1)} ${P0.t - 28}) rotate(-52)">${esc(lab)}</text></g>`; }).join('')}
       </svg></div><p class="kt-legend">${[...new Set(list.map(w => w.cat))].map(c => `<span><i style="--lc:${catOf(c).ink}"></i>${esc(catOf(c).label)}</span>`).join('')}<span><i class="ixl"></i>${t('Interaktif', 'Interactive')}</span><span><i class="dn"></i>${t('Sudah kamu selesaikan', 'Finished')}</span></p>`;
   }
   function renderCatalog() {
@@ -3806,7 +4017,9 @@
       if (!reduced) { crate.classList.add('enter'); setTimeout(() => crate.classList.remove('enter'), 2200); }
     });
   }
-  addEventListener('resize', () => { clearTimeout(initPutar._t); initPutar._t = setTimeout(() => { paintDiscs(); setMin(PV.min, false); }, 200); });
+  addEventListener('resize', () => { clearTimeout(initPutar._t); initPutar._t = setTimeout(() => { paintDiscs(); setMin(PV.min, false); if (atPicker() && PK.slug) selectPk(PK.slug, false); }, 200); });
+  // jendela melebar atau menyempit melewati batas dek: susunan tumpukan ikut berganti
+  dekMQ.addEventListener?.('change', () => { win.classList.toggle('dek', isDek()); layoutCrate(); syncPill(); Papan.ukur(); });
 
   /* ======================================================================
      PWA: pasang di layar utama, baca tanpa sinyal

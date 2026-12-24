@@ -199,7 +199,7 @@ class LaguSmoke(unittest.TestCase):
 
     def test_home_fits_a_short_laptop_screen(self):
         page = self.open('', 1280, 800)
-        page.wait_for_selector('.disc.top')
+        page.wait_for_selector('#pkDisc .disc')
         page.wait_for_timeout(600)
         r = page.evaluate("""() => { const b = s => document.querySelector(s).getBoundingClientRect(); const t = b('.th-title'), c = b('.crate'), n = b('.ts-next'), p = b('.turn-setup'); return { title: t.bottom, crate: c.top, next: n.bottom, panel: p.bottom }; }""")
         self.assertLessEqual(r['title'], r['crate'] + 1, 'piringan tidak boleh menutupi judul')
